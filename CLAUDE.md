@@ -104,6 +104,9 @@ Rules for the pipeline:
 │   ├── universe.json           # 150 tickers with market (twse/tpex) and sector
 │   ├── active_etfs/            # top-15 holdings of each active ETF, for Active Share
 │   └── ledger/                 # daily SystemStatus snapshots
+├── docs/
+│   ├── rules/                  # organizer documents (source of truth, never edit)
+│   └── components/             # our component docs (see §8)
 ├── prompts/                    # versioned prompt templates (count as code)
 ├── src/dplan/
 │   ├── models/                 # Pydantic models mirroring the schema + PortfolioContext, Universe
@@ -276,6 +279,18 @@ class LLMClient(Protocol):
 - No silent fallbacks inside modules: raise typed exceptions, let `pipeline.py` decide.
 - Money in NTD as `int` where the value is an amount of cash; weights as `float` in [0, 1].
 - Every new rule in ConstraintChecker or Validator needs a test, including a failing case.
+
+### Component docs (`docs/components/`)
+
+One short Traditional Chinese page per component (what it does, how to call it, a small
+example), indexed by `docs/components/README.md`. Keep them in sync with the code:
+
+- **Changed behavior or API: edit the existing text in place.** Rewrite the sentence, table
+  row or example that is now wrong. Never append a "changelog" or "update" paragraph below it.
+- **New component or a genuinely new feature:** add a new page, or a new section to the
+  page it belongs to, and link it from the README.
+- Keep each page short enough to read in a minute. Details belong in docstrings; the page only
+  says where to look.
 
 ---
 
