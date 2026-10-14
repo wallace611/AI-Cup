@@ -1,0 +1,14 @@
+.vscode/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Per-day artifacts
+runs/
+
+# Secrets
+.env
+*credentials*.json
+*service-account*.json

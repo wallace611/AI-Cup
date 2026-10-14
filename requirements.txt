@@ -1,0 +1,16 @@
+# Our own package (src/dplan), editable so `python -m dplan...` works from anywhere
+-e .
+
+# Runtime
+pydantic>=2
+jsonschema[format]
+pyyaml
+httpx
+tzdata          # required on Windows for ZoneInfo("Asia/Taipei")
+
+# Dev
+pytest
+ruff
+
+# LLM providers (add when step 5 starts)
+# google-genai

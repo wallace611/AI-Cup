@@ -26,21 +26,27 @@ agent. **No human may edit the content of a D-Plan.** Humans may only monitor lo
 
 | File | Purpose |
 |---|---|
-| `docs/rules/D-Plan_schema_v4_2.json` | JSON Schema. The only authority on field names and types |
-| `docs/rules/D-Plan_撰寫指南_v4_2.md` | Writing guide: reference chain, ID rules, order formula |
-| `docs/rules/比賽辦法_1005更新.pdf` | Competition rules: constraints, warnings, Active Share |
-| `docs/rules/150檔清單.pdf` | Tradable universe (100 TWSE + 50 TPEx) |
+| `docs/rules/D-Plan.schema_v4.2.json` | JSON Schema. The only authority on field names and types |
+| `docs/rules/D-Plan_撰寫指南_v4.2.md` | Writing guide: reference chain, ID rules, order formula |
+| `docs/rules/AI CUP 2026玉山人工智慧公開挑戰賽_比賽辦法_1005更新.pdf` | Competition rules: constraints, warnings, Active Share |
+| `docs/rules/玉山挑戰賽_投資組合及交易標的_150檔清單_v1.pdf` | Tradable universe (100 TWSE + 50 TPEx) |
+| `docs/rules/玉山挑戰賽_主動型ETF列表_v1.pdf` | Active ETFs used as Active Share benchmarks (list as of 2026-09-11) |
+| `docs/rules/玉山挑戰賽_ETF投資策略說明文件_AI瓶頸動能_完成版.docx` | Our ETF strategy document (source of `config/etf_strategy.yaml`) |
 | `tests/fixtures/D-Plan_TEAM_042_2026-10-27.json` | Positive example (must validate) |
 | `tests/fixtures/D-Plan_TEAM_043_2026-10-27.json` | Negative example (must be rejected / warned) |
 | `config/etf_strategy.yaml` | Our submitted ETF strategy document (name, theme, philosophy) |
 
 If code and these documents disagree, the documents win. Never add fields that are not in the schema.
 
+`docs/rules/AICUP_2026_玉山_Agent基金經理人_競賽懶人包.pdf` is an unofficial summary and is partly
+outdated (it says Active Share uses top 10 and a 20% floor). The official rules (§六(十三)) say
+top 15 vs top 15 with a 15% floor. Always follow the official rules PDF.
+
 ---
 
 ## 3. Tech stack
 
-- Python 3.11+, dependency management with `uv`
+- Python 3.11+ in the Anaconda env `ai-cup`; dependencies listed in `requirements.txt`
 - Pydantic v2 for every data contract between modules
 - `pytest` for tests, `ruff` for lint and format
 - LLM access through our own `LLMClient` abstraction (default provider: Gemini on Vertex AI)
@@ -201,7 +207,7 @@ Write the full arithmetic into `derivation_detail`. Skip orders where `order_sha
 
 ### 6.8 Validator [code]
 
-1. JSON Schema validation against `D-Plan_schema_v4_2.json`.
+1. JSON Schema validation against `D-Plan.schema_v4.2.json`.
 2. Reference integrity: order → decision → inference → observation → source. No orphans.
 3. Every ConstraintChecker rule again, on the final assembled file.
 4. Order shares equal the formula result (recompute independently).
@@ -268,11 +274,12 @@ class LLMClient(Protocol):
 ## 9. Commands
 
 ```bash
-uv sync                                   # install
-uv run pytest                             # all tests
-uv run ruff check . && uv run ruff format .
-uv run python -m dplan.pipeline --date 2026-10-27 --dry-run   # full run, no submission
-uv run python -m dplan.pipeline --date 2026-10-27 --from-stage decision   # resume from a stage
+conda activate ai-cup
+pip install -r requirements.txt           # install
+pytest                                    # all tests
+ruff check . && ruff format .
+python -m dplan.pipeline --date 2026-10-27 --dry-run   # full run, no submission
+python -m dplan.pipeline --date 2026-10-27 --from-stage decision   # resume from a stage
 ```
 
 ---

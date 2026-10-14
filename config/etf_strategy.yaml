@@ -1,0 +1,36 @@
+# Source: docs/rules/玉山挑戰賽_ETF投資策略說明文件_AI瓶頸動能_完成版.docx
+# name / theme / philosophy are copied verbatim from the submitted document and must stay in
+# sync with it. Everything below `ai_chain` is a structured restatement used in prompts.
+
+name: 主動 AI 供應鏈瓶頸動能
+
+theme: 聚焦 AI 基礎建設供應鏈，動態布局當下最稀缺且具強勢動能之關鍵瓶頸環節
+
+philosophy: >-
+  本 ETF 聚焦台灣 AI 基礎建設供應鏈，將晶片與 ASIC、先進封裝與測試、PCB／CCL、AI 伺服器、散熱與電源、網路與光通訊及半導體設備等環節納入候選池。AI
+  Agent 綜合股價動能、相對大盤 Alpha、成交量與籌碼、產業趨勢及基本面，辨識當下最稀缺且資金動能最強的供應鏈瓶頸，動態提高其配置。當市場風險升高或瓶頸動能轉弱時，降低高波動
+  AI 部位，轉向較穩健的 AI 核心持股並適度提高現金，以兼顧短期成長機會與下檔風險控制。
+
+# Supply-chain segments that form the candidate pool. Keys match `ai_chain` in data/universe.json.
+ai_chain:
+  - chip_asic
+  - packaging_test
+  - pcb_ccl
+  - ai_server
+  - thermal_power
+  - networking_optical
+  - semi_equipment
+
+# Factors the agent combines to find the current bottleneck.
+factors:
+  - 股價動能
+  - 相對大盤 Alpha
+  - 成交量與籌碼
+  - 產業趨勢
+  - 基本面
+
+# Risk behavior stated in the philosophy.
+risk_off_behavior:
+  - 降低高波動 AI 部位
+  - 轉向較穩健的 AI 核心持股
+  - 適度提高現金
