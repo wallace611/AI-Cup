@@ -106,15 +106,18 @@ Rules for the pipeline:
 │   └── ledger/                 # daily SystemStatus snapshots
 ├── prompts/                    # versioned prompt templates (count as code)
 ├── src/dplan/
-│   ├── models/                 # Pydantic models mirroring the schema
+│   ├── models/                 # Pydantic models mirroring the schema + PortfolioContext, Universe
+│   ├── core/                   # shared deterministic logic: report (Finding), limits,
+│   │                           #   simulate (post-order portfolio), rules (portfolio rules)
 │   ├── llm/                    # LLMClient interface + providers
 │   ├── observation.py
 │   ├── market_inferencer.py
 │   ├── decision.py
-│   ├── constraints.py
+│   ├── constraints.py          # core.rules with INTERNAL_LIMITS and fees
 │   ├── orders.py
 │   ├── assembler.py
-│   ├── validator.py
+│   ├── validator/              # schema -> model -> doc rules -> portfolio rules (OFFICIAL_LIMITS)
+│   │                           #   CLI: python -m dplan.validator <files> [--context ctx.json]
 │   ├── ledger.py               # DailyUpdate
 │   ├── fallback.py
 │   ├── submitter.py

@@ -7,10 +7,19 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from dplan.models import DPlan
+from dplan.core.limits import OFFICIAL_LIMITS
+from dplan.core.report import Finding, Severity, ValidationReport
+from dplan.core.rules import PORTFOLIO_RULES, PortfolioEvaluation, PortfolioRule
+from dplan.core.simulate import require_prices
+from dplan.models import DPlan, PortfolioContext, Universe, load_universe
 from dplan.validator.doc_rules import DOC_RULES, check_filename
-from dplan.validator.report import Finding, Severity, ValidationReport
+from dplan.validator.formula import check_order_formula
 from dplan.validator.schema_check import check_schema
+
+VALIDATOR_PORTFOLIO_RULES: dict[str, PortfolioRule] = {
+    "ORDER_FORMULA": check_order_formula,
+    **PORTFOLIO_RULES,
+}
 
 
 def _json_path(loc: tuple[int | str, ...]) -> str:
@@ -25,12 +34,19 @@ def validate(
     raw: dict[str, Any],
     *,
     filename: str | None = None,
+    context: PortfolioContext | None = None,
+    universe: Universe | None = None,
     skip: Collection[str] = (),
 ) -> ValidationReport:
     """Validate a D-Plan given as a parsed JSON dict.
 
-    Stages: JSON Schema, then model parsing, then document rules. If the plan cannot be parsed
-    into a DPlan, later stages are skipped. `skip` lists rule ids to leave out.
+    Stages: JSON Schema, model parsing, document rules, then portfolio rules. If the plan cannot
+    be parsed into a DPlan, later stages are skipped. Portfolio rules run only when `context`
+    (the T-1 portfolio state) is given, with the official limits and no fees, like the
+    organizer's on-receipt check. `skip` lists rule ids to leave out.
+
+    Raises MissingPriceError if `context` lacks a T-1 close for a held, decided or traded
+    ticker: that is a broken input, not a defect of the plan.
     """
     findings: list[Finding] = []
     if "SCHEMA" not in skip:
@@ -56,10 +72,25 @@ def validate(
             findings += rule(plan)
     if filename is not None and "FILENAME" not in skip:
         findings += check_filename(plan, filename)
+
+    if context is not None:
+        require_prices(context, {d.ticker for d in plan.decisions})
+        ev = PortfolioEvaluation.build(
+            plan, context, universe or load_universe(), OFFICIAL_LIMITS, include_fees=False
+        )
+        for rule_id, rule in VALIDATOR_PORTFOLIO_RULES.items():
+            if rule_id not in skip:
+                findings += rule(ev)
     return ValidationReport(findings=findings)
 
 
-def validate_file(path: Path, *, skip: Collection[str] = ()) -> ValidationReport:
+def validate_file(
+    path: Path,
+    *,
+    context: PortfolioContext | None = None,
+    universe: Universe | None = None,
+    skip: Collection[str] = (),
+) -> ValidationReport:
     """Validate a D-Plan file, including its file name."""
     try:
         with path.open(encoding="utf-8") as f:
@@ -72,4 +103,4 @@ def validate_file(path: Path, *, skip: Collection[str] = ()) -> ValidationReport
             rule_id="JSON", severity=Severity.REJECT, message="top level must be an object"
         )
         return ValidationReport(findings=[finding])
-    return validate(raw, filename=path.name, skip=skip)
+    return validate(raw, filename=path.name, context=context, universe=universe, skip=skip)

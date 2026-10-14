@@ -6,8 +6,8 @@ from typing import Any
 
 from jsonschema import Draft202012Validator, FormatChecker
 
+from dplan.core.report import Finding, Severity
 from dplan.paths import DPLAN_SCHEMA_PATH
-from dplan.validator.report import Finding, Severity
 
 RULE_ID = "SCHEMA"
 

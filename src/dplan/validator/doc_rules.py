@@ -8,8 +8,8 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime
 
+from dplan.core.report import Finding, Severity
 from dplan.models import DPlan, parse_timestamp
-from dplan.validator.report import Finding, Severity
 
 DocRule = Callable[[DPlan], list[Finding]]
 
