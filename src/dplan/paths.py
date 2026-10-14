@@ -1,0 +1,9 @@
+"""Well-known file locations, resolved from the repository root."""
+
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+DPLAN_SCHEMA_PATH = REPO_ROOT / "docs" / "rules" / "D-Plan.schema_v4.2.json"
+UNIVERSE_PATH = REPO_ROOT / "data" / "universe.json"
+ETF_STRATEGY_PATH = REPO_ROOT / "config" / "etf_strategy.yaml"
