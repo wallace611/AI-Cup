@@ -1,4 +1,7 @@
-"""Stage 2: document-level rules, which need nothing but the D-Plan itself.
+"""Stage 3: document-level rules, which need nothing but the D-Plan itself.
+
+Only rules that look at the whole document (ids, references, timestamps, file name) live here.
+Rules on decisions and orders are shared with the ConstraintChecker, see core/decision_rules.py.
 
 Each rule takes a parsed DPlan and returns findings. Rules never raise on malformed input that
 the schema stage already reports (e.g. a source timestamp without a timezone); they skip it.
@@ -12,8 +15,6 @@ from dplan.core.report import Finding, Severity
 from dplan.models import DPlan, parse_timestamp
 
 DocRule = Callable[[DPlan], list[Finding]]
-
-SIDE_FOR_ACTION = {"BUY": "BUY", "ADD": "BUY", "TRIM": "SELL", "SELL_ALL": "SELL"}
 
 
 def _reject(rule_id: str, message: str, location: str | None = None) -> Finding:
@@ -134,103 +135,7 @@ def check_ref_unused(plan: DPlan) -> list[Finding]:
     ]
 
 
-# --- ORDER_DECISION / TICKER_DUP / ACTION_WEIGHT / FUNDING_TARGET -----------------------------
-
-
-def check_order_decision(plan: DPlan) -> list[Finding]:
-    """Each order matches its decision's ticker and direction; at most one order per decision."""
-    decisions = {d.decision_id: d for d in plan.decisions}
-    findings = []
-    for i, order in enumerate(plan.orders):
-        loc = f"$.orders[{i}]"
-        decision = decisions.get(order.decision_ref)
-        if decision is None:
-            continue  # reported by REF_ORPHAN
-        if order.ticker != decision.ticker:
-            findings.append(
-                _reject(
-                    "ORDER_DECISION",
-                    f"order ticker {order.ticker} differs from {decision.decision_id} "
-                    f"ticker {decision.ticker}",
-                    loc,
-                )
-            )
-        expected_side = SIDE_FOR_ACTION[decision.action]
-        if order.side != expected_side:
-            findings.append(
-                _reject(
-                    "ORDER_DECISION",
-                    f"order side {order.side} contradicts {decision.decision_id} action "
-                    f"{decision.action} (expected {expected_side})",
-                    loc,
-                )
-            )
-    for ref, count in Counter(o.decision_ref for o in plan.orders).items():
-        if count > 1:
-            findings.append(
-                _reject(
-                    "ORDER_DECISION", f"{ref} has {count} orders; at most one allowed", "$.orders"
-                )
-            )
-    return findings
-
-
-def check_ticker_dup(plan: DPlan) -> list[Finding]:
-    """A ticker appears at most once across decisions and no_trade_decisions together."""
-    places: dict[str, list[str]] = {}
-    for d in plan.decisions:
-        places.setdefault(d.ticker, []).append(d.decision_id)
-    for n in plan.no_trade_decisions:
-        places.setdefault(n.ticker, []).append("no_trade")
-    return [
-        _reject("TICKER_DUP", f"{ticker} appears more than once: {where}")
-        for ticker, where in places.items()
-        if len(where) > 1
-    ]
-
-
-def check_action_weight(plan: DPlan) -> list[Finding]:
-    """SELL_ALL targets weight 0; every other action targets a positive weight."""
-    findings = []
-    for i, d in enumerate(plan.decisions):
-        loc = f"$.decisions[{i}].target_weight"
-        if d.action == "SELL_ALL" and d.target_weight != 0:
-            msg = f"{d.decision_id} SELL_ALL must have target_weight 0, got {d.target_weight}"
-            findings.append(_reject("ACTION_WEIGHT", msg, loc))
-        elif d.action != "SELL_ALL" and d.target_weight == 0:
-            msg = f"{d.decision_id} {d.action} with target_weight 0 should be SELL_ALL"
-            findings.append(_reject("ACTION_WEIGHT", msg, loc))
-    return findings
-
-
-def check_funding_target(plan: DPlan) -> list[Finding]:
-    """funding_for is only on sells, and only points to BUY/ADD decisions."""
-    decisions = {d.decision_id: d for d in plan.decisions}
-    findings = []
-    for i, d in enumerate(plan.decisions):
-        if not d.funding_for:
-            continue
-        loc = f"$.decisions[{i}].funding_for"
-        if d.action not in ("TRIM", "SELL_ALL"):
-            msg = f"{d.decision_id} is {d.action}; funding_for is only allowed on TRIM/SELL_ALL"
-            findings.append(_reject("FUNDING_TARGET", msg, loc))
-        for ref in d.funding_for:
-            target = decisions.get(ref)
-            if target is not None and target.action not in ("BUY", "ADD"):
-                msg = f"{d.decision_id} funds {ref}, which is {target.action}, not BUY/ADD"
-                findings.append(_reject("FUNDING_TARGET", msg, loc))
-    return findings
-
-
-# --- CASH_RANGE_ORDER / TIME_LOOKAHEAD ---------------------------------------------------------
-
-
-def check_cash_range_order(plan: DPlan) -> list[Finding]:
-    low, high = plan.market_view.posture.target_cash_pct_range
-    if low <= high:
-        return []
-    msg = f"target_cash_pct_range lower bound {low} exceeds upper bound {high}"
-    return [_reject("CASH_RANGE_ORDER", msg, "$.market_view.posture.target_cash_pct_range")]
+# --- TIME_LOOKAHEAD ---------------------------------------------------------------------------
 
 
 def _try_parse(value: object) -> datetime | None:
@@ -269,11 +174,6 @@ DOC_RULES: dict[str, DocRule] = {
     "ID_FORMAT": check_id_format,
     "REF_ORPHAN": check_ref_orphan,
     "REF_UNUSED": check_ref_unused,
-    "ORDER_DECISION": check_order_decision,
-    "TICKER_DUP": check_ticker_dup,
-    "ACTION_WEIGHT": check_action_weight,
-    "FUNDING_TARGET": check_funding_target,
-    "CASH_RANGE_ORDER": check_cash_range_order,
     "TIME_LOOKAHEAD": check_time_lookahead,
 }
 

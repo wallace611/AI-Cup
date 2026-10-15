@@ -1,0 +1,23 @@
+# Runtime settings. Anything here that changes decisions (model, thresholds) is a code change:
+# commit it so code_version changes too (CLAUDE.md §7). Secrets never go in this file.
+
+# Assigned by the organizer after registration; must match the D-Plan file name.
+team_id: TEAM_TBD
+
+llm:
+  provider: gemini
+  # Model id. Not pre-filled on purpose: list what your account can use with
+  #   python -m dplan.llm --list-models
+  # then put the chosen id here.
+  model: gemini-3.5-flash-lite
+
+  gemini:
+    # vertex : Vertex AI on a GCP project (billed to the project; the competition's token
+    #          credit is redeemed on its billing account). Auth: gcloud application-default login.
+    # api_key: Gemini Developer API. Auth: environment variable GOOGLE_API_KEY.
+    backend: api_key
+    # GCP project id for the vertex backend; falls back to env GOOGLE_CLOUD_PROJECT when null.
+    project: null
+    # Vertex AI location. "global" serves the newest models; a region such as asia-east1 also
+    # works for models available there.
+    location: global

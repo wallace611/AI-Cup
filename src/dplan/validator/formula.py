@@ -21,11 +21,11 @@ def official_target_shares(target_weight: float, prev_nav: int, prev_close: floa
 def check_order_formula(ev: PortfolioEvaluation) -> list[Finding]:
     """Each decision's net order equals the formula result (C2: mismatch is a warning)."""
     actual: dict[str, int] = {}
-    for order in ev.plan.orders:
+    for order in ev.proposal.orders:
         actual[order.decision_ref] = actual.get(order.decision_ref, 0) + signed_shares(order)
 
     findings = []
-    for i, d in enumerate(ev.plan.decisions):
+    for i, d in enumerate(ev.proposal.decisions):
         price = ev.context.prev_close[d.ticker]
         held = ev.context.holdings.get(d.ticker, 0)
         target = official_target_shares(d.target_weight, ev.context.prev_nav, price)

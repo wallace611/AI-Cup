@@ -1,0 +1,61 @@
+# LLM 介面（`dplan.llm`）
+
+## 功能
+
+所有 LLM 呼叫都經過同一個介面 `LLMClient`。換模型或換供應商只要改 `config/settings.yaml`，不用改呼叫端的程式。
+
+| 組件 | 作用 |
+|---|---|
+| `LLMClient.generate_structured(prompt, schema)` | 送出提示詞，要求回傳符合 Pydantic `schema` 的 JSON，驗證後回傳物件 |
+| `GeminiClient` | Gemini 的實作，支援 Vertex AI 和 API key 兩種認證 |
+| `FakeLLMClient` | 測試用，依序回傳事先準備好的答案，不會真的呼叫 API |
+| `dplan.prompts` | 從 `prompts/` 資料夾讀取提示詞模板，並用 `$名稱` 填入變數 |
+
+固定規則：temperature 一律是 0，只接受 structured output（不解析自由文字），並記錄 token 用量給 `agent_metadata`。
+
+## 怎麼用
+
+```python
+from dplan.llm import make_client
+from dplan.prompts import render_prompt
+from dplan.settings import load_settings
+
+client = make_client(load_settings().llm)
+result = client.generate_structured(render_prompt("ping", echo="hi"), MySchema)
+
+result.output          # MySchema 物件，已經驗證過
+result.input_tokens    # 給 agent_metadata 用
+result.model_version
+```
+
+完整範例見 `scripts/demo_llm.py`：預設離線執行（`FakeLLMClient`），加 `--live` 改呼叫真實模型。
+
+## 第一次設定（Vertex AI）
+
+1. 安裝 [Google Cloud CLI](https://cloud.google.com/sdk/docs/install)，然後登入：
+   ```powershell
+   gcloud auth application-default login
+   ```
+2. 在 GCP 專案上啟用 Vertex AI API，並把比賽的 Token credit 兌換到這個專案的帳單帳戶。
+3. 在 `config/settings.yaml` 填入 `llm.gemini.project`（GCP 專案 ID）。
+4. 列出可用的模型，挑一個填進 `llm.model`：
+   ```powershell
+   python -m dplan.llm --list-models
+   ```
+5. 測試連線：
+   ```powershell
+   python -m dplan.llm --ping
+   ```
+   看到 `OK: structured output works` 就代表接好了。
+
+想先用 API key 試，就把 `backend` 改成 `api_key`，並設定環境變數 `GOOGLE_API_KEY`。
+
+## 注意
+
+- **錯誤分三種：**
+  - `LLMConfigError`：設定或認證有問題。
+  - `LLMResponseError`：模型有回應，但格式不符合 schema。
+  - `LLMError`：其他呼叫失敗。
+- **自動重試只針對暫時性的錯誤：** 流量限制（429）和伺服器錯誤（5xx）會等待後重試，最多 3 次。其他錯誤直接拋出，由 pipeline 決定怎麼處理。
+- **改模型或提示詞就是改程式碼：** 必須 commit，這樣 `code_version` 才會跟著變。
+- **真實連線測試預設跳過：** 設定 `DPLAN_LIVE_LLM=1` 後執行 `pytest` 才會跑。

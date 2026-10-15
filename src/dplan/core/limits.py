@@ -14,6 +14,8 @@ class Limits:
     min_cash_pct: float
     max_cash_pct: float
     hold_tolerance_pct: float  # posture `hold`: |net buy - net sell| <= this share of NAV
+    min_active_share: float = 0.15  # below this vs any active ETF: blocking
+    active_share_alert: float = 0.25  # below this: informational alert only
 
     def weight_cap(self, ticker: str) -> float:
         return self.max_weight_tsmc if ticker == TSMC else self.max_weight

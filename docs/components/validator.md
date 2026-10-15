@@ -11,7 +11,7 @@
 | 3. 文件規則 | 欄位之間對不對得上 | D3 引用不存在的 I9 |
 | 4. 組合規則 | 搭配持股資料，看委託後是否違規 | 現金變負的、持股剩 18 檔 |
 
-第 4 層需要持股資料（`--context`），沒給就只跑前三層。
+第 4 層需要持股資料（`--context`），沒給就只跑前三層。Active Share 還需要主動 ETF 的持股資料（`benchmarks` 參數），沒給就不檢查。
 
 ## 怎麼用
 
@@ -30,7 +30,7 @@ python -m dplan.validator 某檔.json --skip HOLDING_COUNT     # 跳過某條規
 ```python
 from dplan.validator import validate_file
 
-report = validate_file(path, context=ctx)
+report = validate_file(path, context=ctx)                  # benchmarks=[...] 可加上 Active Share
 report.clean        # 我們能不能提交（不能有 REJECT 或 WARN）
 report.ok           # 主辦方會不會收（不能有 REJECT）
 print(report.summary())
@@ -58,13 +58,17 @@ REJECT: 4 finding(s)
 
 ## 規則一覽
 
-- **文件規則：** `ID_FORMAT`、`REF_ORPHAN`、`REF_UNUSED`、`ORDER_DECISION`、`TICKER_DUP`、`ACTION_WEIGHT`、`FUNDING_TARGET`、`CASH_RANGE_ORDER`、`TIME_LOOKAHEAD`、`FILENAME`
-- **組合規則：** `ORDER_FORMULA`、`OVERSELL`、`ACTION_STATE`、`COVERAGE`、`UNIVERSE`、`POSTURE_DIRECTION`、`CASH_TARGET`、`FUNDING_GAP`、`CASH_LIMIT`、`HOLDING_COUNT`、`WEIGHT_LIMIT`
+| 規則 | 放在哪裡 | ConstraintChecker 也會跑？ |
+|---|---|---|
+| `ID_FORMAT`、`REF_ORPHAN`、`REF_UNUSED`、`TIME_LOOKAHEAD`、`FILENAME` | `validator/doc_rules.py` | 否，只在 Validator |
+| `ORDER_DECISION`、`TICKER_DUP`、`ACTION_WEIGHT`、`FUNDING_TARGET`、`CASH_RANGE_ORDER` | `core/decision_rules.py` | 是 |
+| `OVERSELL`、`ACTION_STATE`、`COVERAGE`、`UNIVERSE`、`POSTURE_DIRECTION`、`CASH_TARGET`、`FUNDING_GAP`、`CASH_LIMIT`、`HOLDING_COUNT`、`WEIGHT_LIMIT`、`ACTIVE_SHARE` | `core/rules.py` | 是 |
+| `ORDER_FORMULA` | `validator/formula.py` | 否，委託本來就由它產生 |
 
-每條規則的說明寫在程式碼的 docstring 裡：文件規則在 `validator/doc_rules.py`，組合規則在 `core/rules.py`，`ORDER_FORMULA` 另外在 `validator/formula.py`。
+每條規則的說明寫在程式碼的 docstring 裡。
 
 ## 新增一條規則
 
-1. 寫一個函式，輸入 D-Plan（組合規則則是輸入 `PortfolioEvaluation`），回傳 `list[Finding]`。
-2. 加進 `DOC_RULES` 或 `PORTFOLIO_RULES` 字典。
+1. 決定放哪裡：只看整份文件的放 `doc_rules.py`；只看決策和委託的放 `decision_rules.py`；需要持股資料的放 `rules.py`。
+2. 寫一個函式回傳 `list[Finding]`，加進該檔案的規則字典。
 3. 補一個會通過、一個會失敗的測試。

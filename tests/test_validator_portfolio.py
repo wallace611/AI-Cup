@@ -16,9 +16,9 @@ from typing import Any
 
 import pytest
 
-from conftest import TEAM_042, TEAM_043
+from conftest import HELD, NEW, PRICE, TEAM_042, TEAM_043, make_context
 from dplan.core.simulate import MissingPriceError
-from dplan.models import PortfolioContext, load_portfolio_context, load_universe
+from dplan.models import PortfolioContext, load_portfolio_context
 from dplan.validator import ValidationReport, validate, validate_file
 
 FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-27.json"
@@ -54,24 +54,6 @@ def test_fixture_excerpts_fail_holding_count() -> None:
 
 # --- Synthetic compliant portfolio -------------------------------------------------------------
 # NAV 1,000,000,000; 25 stocks at 100 NTD x 380,000 shares = 3.8% each; cash 50,000,000 = 5%.
-
-NAV = 1_000_000_000
-PRICE = 100.0
-_CANDIDATES = sorted(load_universe().tickers - {"2330"})
-HELD = _CANDIDATES[:25]
-NEW = _CANDIDATES[25]  # a universe stock we do not hold
-
-
-def make_context(**overrides: Any) -> PortfolioContext:
-    fields: dict[str, Any] = {
-        "trade_date": date(2026, 10, 27),
-        "prev_nav": NAV,
-        "cash": 50_000_000,
-        "holdings": {t: 380_000 for t in HELD},
-        "prev_close": {t: PRICE for t in [*HELD, NEW]},
-    }
-    fields.update(overrides)
-    return PortfolioContext(**fields)
 
 
 def make_plan(
@@ -312,3 +294,16 @@ def test_missing_price_raises(raw_042: dict[str, Any]) -> None:
 def test_no_context_skips_portfolio_rules() -> None:
     report = validate_file(TEAM_043)
     assert not report.by_rule("ORDER_FORMULA")
+
+
+def test_validator_checks_active_share_when_benchmarks_are_given(raw_042: dict[str, Any]) -> None:
+    from dplan.core.active_share import EtfHoldings
+
+    context = make_context()
+    clone = EtfHoldings(
+        code="00981A", as_of=date(2026, 10, 23), weights={t: 0.038 for t in HELD[:15]}
+    )
+    raw = make_plan(raw_042, context)
+    assert validate(raw, context=context).clean
+    report = validate(raw, context=context, benchmarks=[clone])
+    assert blocking_ids(report) == {"ACTIVE_SHARE"}

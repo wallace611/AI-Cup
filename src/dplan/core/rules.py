@@ -1,40 +1,45 @@
-"""Portfolio-level rules: they need the plan plus the T-1 portfolio state.
+"""Portfolio-level rules: they need the proposal plus the T-1 portfolio state.
 
 Shared by the Validator (official limits, no fees, like the organizer) and the
 ConstraintChecker (internal buffers, fees included). Each rule takes a PortfolioEvaluation and
 returns findings. Severity mirrors how the organizer treats the problem.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from dplan.core.active_share import EtfHoldings, conservative_active_share
 from dplan.core.limits import Limits
+from dplan.core.proposal import TradeProposal
 from dplan.core.report import Finding, Severity
 from dplan.core.simulate import Simulation, simulate
-from dplan.models import DPlan, PortfolioContext, Universe
+from dplan.models import PortfolioContext, Universe
 
 
 @dataclass(frozen=True)
 class PortfolioEvaluation:
-    plan: DPlan
+    proposal: TradeProposal
     context: PortfolioContext
     universe: Universe
     limits: Limits
     include_fees: bool
     sim: Simulation
+    # None: Active Share is not checked at all. Empty: checked, but no data (reported as INFO).
+    benchmarks: Sequence[EtfHoldings] | None = None
 
     @classmethod
     def build(
         cls,
-        plan: DPlan,
+        proposal: TradeProposal,
         context: PortfolioContext,
         universe: Universe,
         limits: Limits,
         *,
         include_fees: bool,
+        benchmarks: Sequence[EtfHoldings] | None = None,
     ) -> "PortfolioEvaluation":
-        sim = simulate(context, plan.orders, include_fees=include_fees)
-        return cls(plan, context, universe, limits, include_fees, sim)
+        sim = simulate(context, proposal.orders, include_fees=include_fees)
+        return cls(proposal, context, universe, limits, include_fees, sim, benchmarks)
 
 
 PortfolioRule = Callable[[PortfolioEvaluation], list[Finding]]
@@ -54,7 +59,7 @@ def _pct(value: float) -> str:
 def check_oversell(ev: PortfolioEvaluation) -> list[Finding]:
     """Never sell more shares than are held (C13: the whole plan is rejected)."""
     sold: dict[str, int] = {}
-    for order in ev.plan.orders:
+    for order in ev.proposal.orders:
         if order.side == "SELL":
             sold[order.ticker] = sold.get(order.ticker, 0) + order.shares
     findings = []
@@ -70,7 +75,7 @@ def check_action_state(ev: PortfolioEvaluation) -> list[Finding]:
     """BUY only for new positions; ADD/TRIM/SELL_ALL and no_trade only for held positions."""
     held = ev.context.holdings
     findings = []
-    for i, d in enumerate(ev.plan.decisions):
+    for i, d in enumerate(ev.proposal.decisions):
         loc = f"$.decisions[{i}].action"
         shares = held.get(d.ticker, 0)
         if d.action == "BUY" and shares > 0:
@@ -81,7 +86,7 @@ def check_action_state(ev: PortfolioEvaluation) -> list[Finding]:
         elif d.action != "BUY" and shares == 0:
             msg = f"{d.decision_id} {d.action} {d.ticker}, which is not held"
             findings.append(_finding("ACTION_STATE", Severity.REJECT, msg, loc))
-    for i, n in enumerate(ev.plan.no_trade_decisions):
+    for i, n in enumerate(ev.proposal.no_trade_decisions):
         if n.ticker not in held:
             msg = f"no_trade {n.ticker}, which is not held"
             loc = f"$.no_trade_decisions[{i}]"
@@ -91,7 +96,9 @@ def check_action_state(ev: PortfolioEvaluation) -> list[Finding]:
 
 def check_coverage(ev: PortfolioEvaluation) -> list[Finding]:
     """Every holding from yesterday appears in decisions or no_trade_decisions."""
-    listed = {d.ticker for d in ev.plan.decisions} | {n.ticker for n in ev.plan.no_trade_decisions}
+    listed = {d.ticker for d in ev.proposal.decisions} | {
+        n.ticker for n in ev.proposal.no_trade_decisions
+    }
     return [
         _finding(
             "COVERAGE",
@@ -105,7 +112,7 @@ def check_coverage(ev: PortfolioEvaluation) -> list[Finding]:
 
 def check_universe(ev: PortfolioEvaluation) -> list[Finding]:
     """Only the 150 tradable stocks may be traded or held."""
-    plan = ev.plan
+    plan = ev.proposal
     tickers = (
         {d.ticker for d in plan.decisions}
         | {n.ticker for n in plan.no_trade_decisions}
@@ -123,7 +130,7 @@ def check_universe(ev: PortfolioEvaluation) -> list[Finding]:
 
 def check_posture_direction(ev: PortfolioEvaluation) -> list[Finding]:
     """Net order flow agrees with posture.net_exposure_intent."""
-    intent = ev.plan.market_view.posture.net_exposure_intent
+    intent = ev.proposal.posture.net_exposure_intent
     net = ev.sim.net_buy
     tolerance = ev.limits.hold_tolerance_pct * ev.sim.nav
     if intent == "increase" and net <= 0:
@@ -143,7 +150,7 @@ def check_posture_direction(ev: PortfolioEvaluation) -> list[Finding]:
 
 def check_cash_target(ev: PortfolioEvaluation) -> list[Finding]:
     """Estimated cash after orders falls inside the declared target_cash_pct_range."""
-    low, high = ev.plan.market_view.posture.target_cash_pct_range
+    low, high = ev.proposal.posture.target_cash_pct_range
     pct = ev.sim.cash_pct
     if low <= pct <= high:
         return []
@@ -158,12 +165,14 @@ def check_cash_target(ev: PortfolioEvaluation) -> list[Finding]:
 
 def check_funding_gap(ev: PortfolioEvaluation) -> list[Finding]:
     """Sells marked funding_for are really needed: without them cash drops below the floor."""
-    funding = sorted(d.decision_id for d in ev.plan.decisions if d.funding_for)
+    funding = sorted(d.decision_id for d in ev.proposal.decisions if d.funding_for)
     if not funding:
         return []
-    remaining = [o for o in ev.plan.orders if not (o.side == "SELL" and o.decision_ref in funding)]
+    remaining = [
+        o for o in ev.proposal.orders if not (o.side == "SELL" and o.decision_ref in funding)
+    ]
     without = simulate(ev.context, remaining, include_fees=ev.include_fees)
-    low = ev.plan.market_view.posture.target_cash_pct_range[0]
+    low = ev.proposal.posture.target_cash_pct_range[0]
     if without.cash_pct < low:
         return []
     msg = (
@@ -197,7 +206,7 @@ def check_holding_count(ev: PortfolioEvaluation) -> list[Finding]:
 def check_weight_limit(ev: PortfolioEvaluation) -> list[Finding]:
     """Weight caps. Exceeding a cap by buying is a warning the same day; exceeding it through
     price drift only must be fixed within 5 trading days, which the ledger tracks."""
-    bought = {o.ticker for o in ev.plan.orders if o.side == "BUY"}
+    bought = {o.ticker for o in ev.proposal.orders if o.side == "BUY"}
     findings = []
     for ticker, weight in sorted(ev.sim.weights_after.items()):
         cap = ev.limits.weight_cap(ticker)
@@ -215,6 +224,31 @@ def check_weight_limit(ev: PortfolioEvaluation) -> list[Finding]:
     return findings
 
 
+def check_active_share(ev: PortfolioEvaluation) -> list[Finding]:
+    """Active Share vs every active ETF, on post-order weights (see core/active_share.py)."""
+    if ev.benchmarks is None:
+        return []
+    if not ev.benchmarks:
+        msg = "no active ETF holdings were provided; Active Share was not checked"
+        return [_finding("ACTIVE_SHARE", Severity.INFO, msg)]
+    ours = {t: w for t, w in ev.sim.weights_after.items() if w > 0}
+    findings = []
+    for etf in ev.benchmarks:
+        value = conservative_active_share(ours, etf.weights)
+        if value < ev.limits.min_active_share:
+            severity, note = Severity.WARN, "two such days in a row can disqualify the team"
+        elif value < ev.limits.active_share_alert:
+            severity, note = Severity.INFO, "close to the limit"
+        else:
+            continue
+        msg = (
+            f"Active Share vs {etf.code} (holdings as of {etf.as_of}) is {_pct(value)}, "
+            f"floor {_pct(ev.limits.min_active_share)}: {note}"
+        )
+        findings.append(_finding("ACTIVE_SHARE", severity, msg))
+    return findings
+
+
 PORTFOLIO_RULES: dict[str, PortfolioRule] = {
     "OVERSELL": check_oversell,
     "ACTION_STATE": check_action_state,
@@ -226,4 +260,5 @@ PORTFOLIO_RULES: dict[str, PortfolioRule] = {
     "CASH_LIMIT": check_cash_limit,
     "HOLDING_COUNT": check_holding_count,
     "WEIGHT_LIMIT": check_weight_limit,
+    "ACTIVE_SHARE": check_active_share,
 }

@@ -1,7 +1,8 @@
 """Walk through one trading day of the D-Plan pipeline, printing what each stage produces.
 
-The LLM stages are hand-written stand-ins (the real modules come in steps 5-6); everything from
-OrderGeneration on uses the real code where it exists. Run with:
+The LLM stages are hand-written stand-ins (the real modules come in steps 5-6); the [code]
+stages (ConstraintChecker with order generation, simulation, Validator) are the real modules.
+Run with:
 
     conda activate ai-cup
     python scripts/demo_models.py
@@ -12,13 +13,10 @@ Validator by hand:
     python -m dplan.validator runs/demo/D-Plan_*.json --context runs/demo/context_2026-10-27.json
 """
 
-import copy
-import math
 import sys
-from collections.abc import Callable
 from datetime import date
-from typing import Any
 
+from dplan.constraints import check_constraints
 from dplan.core.simulate import simulate
 from dplan.models import (
     AgentMetadata,
@@ -28,7 +26,6 @@ from dplan.models import (
     MarketView,
     NoTradeDecision,
     Observation,
-    Order,
     PortfolioContext,
     Posture,
     dump_dplan,
@@ -36,6 +33,7 @@ from dplan.models import (
     load_universe,
     write_dplan,
 )
+from dplan.orders import target_shares
 from dplan.paths import REPO_ROOT
 from dplan.validator import validate
 
@@ -190,30 +188,49 @@ print(f"no_trade: {len(no_trade_decisions)} holdings <- ['I3']")
 # [code] STAGES
 # =============================================================================================
 
-# --- OrderGenerationModule: official formula only (moves to orders.py in step 2) ------------
-orders = []
-stage("[4] OrderGeneration [code]  target = floor(w x NAV / close / 1000) x 1000")
+# --- ConstraintChecker: generates the orders (official formula) and checks every rule ---------
+# Internal buffers (9% / 21-29 holdings / cash 2-22%) and fees included. No active ETF holdings
+# exist yet, so benchmarks=[] (reported as INFO: Active Share not checked).
+inference_ids = {i.inf_id for i in inferences}
+result = check_constraints(
+    market_view.posture,
+    decisions,
+    no_trade_decisions,
+    context=context,
+    universe=universe,
+    inference_ids=inference_ids,
+    benchmarks=[],
+)
+orders = result.proposal.orders
+stage("[4] ConstraintChecker [code]  orders: floor(w x NAV / close / 1000) x 1000")
 for d in decisions:
     price = context.prev_close[d.ticker]
-    target = math.floor(d.target_weight * context.prev_nav / price / 1000) * 1000
-    current = context.holdings.get(d.ticker, 0)
-    delta = target - current
+    target = target_shares(d.target_weight, context.prev_nav, price)
+    held = context.holdings.get(d.ticker, 0)
     print(f"{d.decision_id} {d.ticker}: floor({d.target_weight} x {context.prev_nav:,} / {price}"
-          f" / 1000) x 1000 = {target:,}; held {current:,} -> {delta:+,}")  # fmt: skip
-    if delta == 0:
-        continue
-    orders.append(
-        Order(
-            ticker=d.ticker,
-            side="BUY" if delta > 0 else "SELL",
-            shares=abs(delta),
-            decision_ref=d.decision_id,
-            derivation_detail=f"floor({d.target_weight}×{context.prev_nav:,}/{price}/1000)×1000"
-            f" = {target:,}；現持 {current:,} → {delta:+,}",
-        )
-    )
+          f" / 1000) x 1000 = {target:,}; held {held:,} -> {target - held:+,}")  # fmt: skip
+assert result.simulation is not None
+print(f"fees+tax estimate {result.simulation.fees:,} | cash after fees "
+      f"{pct(result.simulation.cash_pct)}")  # fmt: skip
+print(result.report.summary())
+print("=> passed, continue to Assembler" if result.passed else "=> retry DecisionModule")
 
-# --- What the ConstraintChecker and Validator see: the portfolio after the orders ------------
+# --- What a retry looks like: a bad LLM decision and the feedback it would get ---------------
+greedy = [decisions[0], decisions[1].model_copy(update={"target_weight": 0.12})]
+retry = check_constraints(
+    market_view.posture,
+    greedy,
+    no_trade_decisions,
+    context=context,
+    universe=universe,
+    inference_ids=inference_ids,
+    benchmarks=[],
+)
+stage("[4b] If the LLM had bought D2 up to 12% instead of 2%")
+print(f"passed={retry.passed}; feedback appended to the retry prompt:")
+print(retry.feedback())
+
+# --- The organizer's view: the portfolio after the orders, at T-1 close, no fees -------------
 sim = simulate(context, orders)
 stage("[5] Simulation at T-1 close (core.simulate)")
 print(f"buy {sim.buy_amount:,} | sell {sim.sell_amount:,} | "
@@ -262,53 +279,3 @@ stage("[7] Validator [code]")
 report = validate(dump_dplan(plan), filename=plan.filename, context=context)
 print(report.summary())
 print("=> submit" if report.clean else "=> do NOT submit: retry or fall back")
-
-# =============================================================================================
-# WHAT THE VALIDATOR CATCHES: broken copies of the same plan
-# =============================================================================================
-
-Breakage = Callable[[dict[str, Any]], None]
-
-
-def drop_coverage(raw: dict[str, Any]) -> None:
-    raw["no_trade_decisions"].pop()
-
-
-def hand_edit_shares(raw: dict[str, Any]) -> None:
-    raw["orders"][0]["shares"] += 1000
-
-
-def orphan_ref(raw: dict[str, Any]) -> None:
-    raw["decisions"][1]["inference_refs"] = ["I9"]
-
-
-def posture_reduce(raw: dict[str, Any]) -> None:
-    raw["market_view"]["posture"]["net_exposure_intent"] = "reduce"
-
-
-def false_funding_claim(raw: dict[str, Any]) -> None:
-    raw["market_view"]["posture"]["target_cash_pct_range"] = [0.02, 0.08]
-
-
-def overweight_buy(raw: dict[str, Any]) -> None:
-    raw["decisions"][1]["target_weight"] = 0.12
-    raw["orders"][1]["shares"] = 1_200_000
-
-
-BREAKAGES: dict[str, Breakage] = {
-    "D2 cites an inference that does not exist": orphan_ref,
-    "someone hand-edits the 2330 order (+1000 sh)": hand_edit_shares,
-    "posture says reduce, but orders net-buy": posture_reduce,
-    "funding_for claimed, but cash floor is 2%": false_funding_claim,
-    "a holding is missing from no_trade": drop_coverage,
-    "D2 bought up to 12% (> 10% cap)": overweight_buy,
-}
-
-stage("[8] What the Validator catches")
-for title, breakage in BREAKAGES.items():
-    raw = copy.deepcopy(dump_dplan(plan))
-    breakage(raw)
-    findings = validate(raw, context=context).blocking()
-    print(f"\n- {title}")
-    for f in findings:
-        print(f"    [{f.severity}] {f.rule_id}: {f.message}")
