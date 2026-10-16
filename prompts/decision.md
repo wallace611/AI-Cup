@@ -11,6 +11,10 @@ $market_view
 NAV $nav NTD, cash $cash_now of NAV.
 $holdings
 
+## Holdings over their weight cap through price rises
+The organizer warns if a stock stays over its cap for more than 5 trading days.
+$drift
+
 ## Inferences you may cite
 $inferences
 

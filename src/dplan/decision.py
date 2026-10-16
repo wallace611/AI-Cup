@@ -6,7 +6,7 @@ ConstraintChecker. Any violation goes back to the model with the reasons, up to 
 (dplan.llm.checked). The model never computes shares: orders come from the official formula.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from dplan.briefing import cash_pct, holding_weights, strategy_text
 from dplan.constraints import ConstraintResult, check_constraints
 from dplan.core.active_share import EtfHoldings
-from dplan.core.limits import INTERNAL_LIMITS, Limits
+from dplan.core.limits import DRIFT_FORCE_DAYS, INTERNAL_LIMITS, Limits
 from dplan.llm import LLMCall, LLMClient
-from dplan.llm.checked import ask_checked
+from dplan.llm.checked import Rejection, ask_checked
 from dplan.market_data import previous_trading_day
 from dplan.market_inferencer import MarketAnalysis, market_view_text
 from dplan.models import Decision, NoTradeDecision, PortfolioContext, Universe
@@ -58,6 +58,7 @@ class DecisionResult(BaseModel):
 
     constraints: ConstraintResult  # proposal (decisions, no_trade, orders), report, simulation
     llm_calls: list[LLMCall]
+    rejected: list[Rejection] = []  # answers sent back before this one passed
 
 
 # --- Conversion and checks ---------------------------------------------------------------------
@@ -123,6 +124,7 @@ def evaluate(
     universe: Universe,
     benchmarks: Sequence[EtfHoldings] | None,
     limits: Limits = INTERNAL_LIMITS,
+    drift_days: Mapping[str, int] | None = None,
 ) -> tuple[list[str], ConstraintResult | None]:
     """Problems with the answer (empty when it passes) and the constraint result, if it ran."""
     try:
@@ -143,6 +145,7 @@ def evaluate(
         inference_ids={i.inf_id for i in analysis.inferences},
         benchmarks=benchmarks,
         limits=limits,
+        drift_days=drift_days,
     )
     problems = _citation_problems(decisions, no_trade, analysis.inference_tickers)
     problems += [f"[{f.rule_id}] {f.message}" for f in result.report.blocking()]
@@ -172,6 +175,19 @@ def _holdings_text(context: PortfolioContext, universe: Universe) -> str:
     )
 
 
+def _drift_text(drift_days: Mapping[str, int], context: PortfolioContext, limits: Limits) -> str:
+    if not drift_days:
+        return "None."
+    weights = holding_weights(context)
+    lines = []
+    for ticker, days in sorted(drift_days.items()):
+        line = f"{ticker}: weight {weights[ticker]:.2%}, over the cap for {days} trading day(s)"
+        if days >= DRIFT_FORCE_DAYS:
+            line += f" -> must TRIM to at most {limits.weight_cap(ticker):.0%} today"
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _inferences_text(analysis: MarketAnalysis, universe: Universe) -> str:
     blocks = []
     for inference in analysis.inferences:
@@ -198,6 +214,7 @@ def decide(
     strategy: dict[str, Any],
     benchmarks: Sequence[EtfHoldings] | None,
     limits: Limits = INTERNAL_LIMITS,
+    drift_days: Mapping[str, int] | None = None,
 ) -> DecisionResult:
     """Ask for decisions until the ConstraintChecker passes them (1 try + MAX_RETRIES)."""
     low, high = analysis.market_view.posture.target_cash_pct_range
@@ -218,18 +235,19 @@ def decide(
         max_weight=f"{limits.max_weight:.0%}",
         max_weight_tsmc=f"{limits.max_weight_tsmc:.0%}",
         hold_tolerance=f"{limits.hold_tolerance_pct:.0%}",
+        drift=_drift_text(drift_days or {}, context, limits),
     )
     checked: dict[str, ConstraintResult | None] = {}
 
     def check(answer: DecisionAnswer) -> list[str]:
         problems, checked["last"] = evaluate(
-            answer, analysis, context, universe, benchmarks, limits
+            answer, analysis, context, universe, benchmarks, limits, drift_days
         )
         return problems
 
-    _, calls = ask_checked(
+    _, calls, rejected = ask_checked(
         client, prompt, DecisionAnswer, check, stage="decision", attempts=1 + MAX_RETRIES
     )
     result = checked["last"]
     assert result is not None  # a passing answer always ran the constraint check
-    return DecisionResult(constraints=result, llm_calls=calls)
+    return DecisionResult(constraints=result, llm_calls=calls, rejected=rejected)

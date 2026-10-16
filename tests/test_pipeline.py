@@ -8,6 +8,7 @@ import pytest
 
 from conftest import HELD, NEW, make_context
 from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem
+from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
 from dplan.market_inferencer import InferencesAnswer, MarketViewAnswer, StockInference
 from dplan.models import Observation, load_dplan
@@ -109,3 +110,22 @@ def test_missing_input_file_is_a_clear_error(runs: Path) -> None:
 def test_later_stage_without_earlier_output_is_an_error(runs: Path) -> None:
     with pytest.raises(PipelineError, match="market_analysis.json: run the earlier stage"):
         run(runs, FakeLLMClient([DECISION]), "decision")
+
+
+def test_redone_answers_are_kept_in_the_stage_file(runs: Path) -> None:
+    missing_one = DECISION.model_copy(update={"no_trade": DECISION.no_trade[1:]})
+    assert run(runs, FakeLLMClient([VIEW, INFERENCES, missing_one, DECISION]), "analysis").clean
+    saved = json.loads((runs / DAY.isoformat() / "decisions.json").read_text(encoding="utf-8"))
+    [rejection] = saved["rejected"]
+    assert any("[COVERAGE]" in p for p in rejection["problems"])
+
+
+def test_a_stage_that_gives_up_leaves_its_rejected_answers(runs: Path) -> None:
+    greedy = DECISION.model_copy(
+        update={"decisions": [DECISION.decisions[0], DECISION.decisions[1].model_copy(
+            update={"target_weight": 0.12})]}
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError):
+        run(runs, FakeLLMClient([VIEW, INFERENCES, greedy, greedy, greedy, greedy]), "analysis")
+    path = runs / DAY.isoformat() / "decision_rejected.json"
+    assert len(json.loads(path.read_text(encoding="utf-8"))) == 4

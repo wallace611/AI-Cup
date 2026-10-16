@@ -6,7 +6,7 @@ back as a structured list that the DecisionModule appends to its retry prompt.
 """
 
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict
 
@@ -85,11 +85,13 @@ def check_constraints(
     benchmarks: Sequence[EtfHoldings] | None,
     limits: Limits = INTERNAL_LIMITS,
     include_fees: bool = True,
+    drift_days: Mapping[str, int] | None = None,
 ) -> ConstraintResult:
     """Generate orders for the decisions and check every constraint.
 
     `benchmarks` is required on purpose: pass the active ETF holdings, or an empty list when
     they are unavailable (reported as INFO), or None to skip Active Share explicitly.
+    `drift_days` ({ticker: closes over the cap}, from dplan.drift) enables DRIFT_TRIM.
 
     Raises MissingPriceError / OrderGenerationError for broken input data (not LLM mistakes).
     """
@@ -117,7 +119,13 @@ def check_constraints(
     for rule in DECISION_RULES.values():
         findings += rule(proposal)
     ev = PortfolioEvaluation.build(
-        proposal, context, universe, limits, include_fees=include_fees, benchmarks=benchmarks
+        proposal,
+        context,
+        universe,
+        limits,
+        include_fees=include_fees,
+        benchmarks=benchmarks,
+        drift_days=drift_days,
     )
     for rule in PORTFOLIO_RULES.values():
         findings += rule(ev)

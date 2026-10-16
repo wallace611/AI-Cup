@@ -9,7 +9,7 @@ import pytest
 
 from conftest import HELD, NEW, PRICE, make_context
 from dplan.constraints import ConstraintResult, check_constraints
-from dplan.core.active_share import EtfHoldings
+from dplan.core.active_share import EtfHoldings, conservative_active_share
 from dplan.models import Decision, NoTradeDecision, PortfolioContext, Posture, load_universe
 from dplan.orders import OrderGenerationError
 
@@ -192,13 +192,16 @@ def test_copying_an_active_etf_blocks() -> None:
 
 
 def test_active_share_between_15_and_25_percent_is_info_only() -> None:
-    # 9 shared stocks, 6 different: NAV-weight Active Share = 0.5 x 12 x 3.8% = 22.8%.
-    others = sorted(UNIVERSE.tickers - set(HELD) - {NEW})[:6]
-    similar = etf({**{t: 0.038 for t in HELD[:9]}, **{t: 0.038 for t in others}})
+    # 10 shared stocks plus 5 different, heavier ones (4.5%); the lowest variant (top 10 /
+    # top 15, NAV / renormalized weights) is what counts.
+    others = sorted(UNIVERSE.tickers - set(HELD) - {NEW})[:5]
+    similar = etf({**{t: 0.038 for t in HELD[:10]}, **{t: 0.045 for t in others}})
+    lowest = conservative_active_share({t: 0.038 for t in HELD}, similar.weights)
+    assert 0.15 <= lowest < 0.25
     result = run(make_context(), benchmarks=[similar])
     assert result.passed
     [info] = result.report.by_rule("ACTIVE_SHARE")
-    assert "22.80%" in info.message
+    assert f"{lowest:.2%}" in info.message
 
 
 def test_no_benchmark_data_is_reported_as_info() -> None:

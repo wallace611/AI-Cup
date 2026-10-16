@@ -43,3 +43,7 @@ INTERNAL_LIMITS = Limits(
     max_cash_pct=0.22,
     hold_tolerance_pct=0.02,
 )
+
+# Overweight through price drift must be fixed within 5 trading days (比賽辦法 §六(十四) 註3).
+# We force a TRIM once a stock has closed above the official cap this many days in a row.
+DRIFT_FORCE_DAYS = 3

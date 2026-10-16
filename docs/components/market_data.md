@@ -1,41 +1,39 @@
-# 市場資料與 PortfolioContext（`dplan.market_data`、`dplan.context`）
+# 市場資料與 PortfolioContext（`dplan.market_data`、`dplan.datapack`、`dplan.context`）
 
-每天跑 pipeline 之前，要先知道兩件事：**我們手上有什麼**（持股、現金），以及**前一個交易日的收盤價**。這兩個組件就是把它們合成 `PortfolioContext`，後面的 ConstraintChecker、orders、Validator 都靠它。
+每天跑 pipeline 之前，要先知道兩件事：**我們手上有什麼**（持股、現金、淨值），以及**前一個交易日的收盤價**。這三個組件把它們合成 `PortfolioContext`，後面的 ConstraintChecker、orders、Validator 都靠它。
 
 ```
-PortfolioState（持股 + 現金，T-1 收盤後） ┐
-                                         ├─► build_context ─► runs/<T>/portfolio_context.json
-T-1 收盤行情（證交所 + 櫃買中心）          ┘
+DataPack（後台下載：持股、現金、淨值，T-1 結算後）┐
+                                                ├─► prepare_context ─► runs/<T>/portfolio_context.json
+T-1 收盤行情（證交所 + 櫃買中心，買新股要用）     ┘
 ```
 
 ## 怎麼用
 
 ```powershell
-python -m dplan.context --date 2026-10-27 --initial                          # 第一天：全現金
-python -m dplan.context --date 2026-10-28 --state data/ledger/2026-10-27.json  # 之後
+python -m dplan.context --date 2026-10-28 --datapack datapack.json   # 比賽期間
+python -m dplan.context --date 2026-10-15 --initial                  # 賽前試跑：全現金
 ```
 
-會自動找出前一個交易日、抓那天的收盤價，並且算出 `prev_nav`（現金 + Σ 股數 × 收盤價）。完整範例見 `scripts/demo_context.py`。
+範例：`python scripts/demo_context.py`
+
+## DataPack（`datapack`）
+
+每天跑之前由人到後台「文件繳交 → 下載資料包」下載（規格：`docs/rules/DataPack_規格書_v4.3.md`）。**持股以它為準**，賣出不能超過裡面的 `shares`。
+
+| 來自 DataPack | 用在 |
+|---|---|
+| `account.nav_tradable` | `prev_nav`（所有權重的分母，也是委託公式用的 NAV） |
+| `account.cash` | `cash` |
+| `holdings[].shares`（> 0 的） | `holdings`；`receivable_shares`（配股）不能賣，不算進去 |
+| `holdings[].close_price` | 持股的收盤價；沒持有的股票用交易所行情 |
+
+會直接拒絕的情況：DataPack 的隊伍或交易日不對、`as_of_date` 不是 T-1、還沒結算（`missing` 含 `prev_settlement`，請晚點重新下載）。
+
+會**提醒**（不擋）跑的人：前一天委託被整批作廢（`voided`）、有個股沒成交（`excluded_codes`）、累計違規天數、DataPack 和交易所的收盤價不一致。
 
 ## 市場資料（`market_data`）
 
-- **交易日曆：** 用 `data/trading_holidays.json`（證交所公告的休市日）。`previous_trading_day(T)` 會跳過週末和假日。**10/26 是光復節補假，所以第一個交易日是 10/27，用 10/23 的收盤價。**
-- **行情：** 從證交所 `MI_INDEX` 和櫃買中心 `dailyQuotes` 抓 150 檔的收盤價、成交股數、成交金額。
-  - `Quote.avg_price` = 成交金額 ÷ 成交股數，也就是主辦方的成交價（當日成交均價），之後 ledger 會用到。
-  - **抓過的會存在 `data/market/<日期>.json`，之後重跑都讀這份**，保證同一天的價格不會變。要重抓請加 `--refresh`。
-- **當天沒成交的股票**會列在 `no_trade`，不會有收盤價。
-
-## 會直接報錯的情況
-
-| 情況 | 錯誤 |
-|---|---|
-| T 不是交易日 | `ContextError` |
-| 資料還沒公布（例如當天下午兩點前就去抓） | `MarketDataError` |
-| 交易所回傳的日期和要求的不一樣 | `MarketDataError` |
-| 150 檔裡有股票完全不在交易所資料中 | `MarketDataError` |
-| 持股的日期不是 T-1 | `ContextError` |
-| 持有的股票 T-1 沒成交，沒有收盤價 | `ContextError`（主辦方怎麼估價還不確定，先停下來讓人判斷） |
-
-## 還沒決定的
-
-- **`PortfolioState` 從哪來：** 第一天用 `--initial`。之後由 ledger 產生，或者照抄後台的庫存明細，還沒決定。格式：`{"as_of": "2026-10-27", "cash": 12345678, "holdings": {"2330": 25000}}`。
+- **交易日曆：** `data/trading_holidays.json`。**10/26 是光復節補假，第一個交易日是 10/27，用 10/23 的收盤價。**
+- **行情：** 證交所 `MI_INDEX` 和櫃買中心 `dailyQuotes`，150 檔的收盤價、成交股數、成交金額。抓過的存在 `data/market/<日期>.json`，重跑都讀這份；`--refresh` 重抓。
+- **當天沒成交的股票**列在 `no_trade`，沒有收盤價，也不能買。

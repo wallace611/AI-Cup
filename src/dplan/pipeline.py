@@ -1,13 +1,13 @@
 """One command that runs every stage for a trade date and stops at the Validator (CLAUDE.md §4).
 
-    python -m dplan.pipeline --date 2026-10-27 --initial          # day 1: all cash
-    python -m dplan.pipeline --date 2026-10-28 --state ledger.json
-    python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # re-run from a stage
+    python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # a competition day
+    python -m dplan.pipeline --date 2026-10-15 --initial                  # dry run: all cash
+    python -m dplan.pipeline --date 2026-10-28 --from-stage decision      # re-run from a stage
 
 Every stage reads and writes JSON under runs/<date>/, so any stage can be re-run from the files
 of the previous one:
 
-    context    portfolio_context.json   (holdings + T-1 closes)
+    context    datapack.json (copy) + portfolio_context.json (holdings + T-1 closes)
     (input)    sources.json             (SourceModule, teammate)
     (input)    observations.json        (ObservationModule; written by hand until it exists)
     analysis   market_analysis.json     (MarketInferencer [LLM]) + run.json (run start time)
@@ -15,11 +15,15 @@ of the previous one:
     assemble   D-Plan_<team>_<date>.json
     (always)   validation.txt           (Validator on the final file)
 
+Each stage file also lists the answers the model had to redo (`rejected`). When a stage gives
+up, its rejected answers go to analysis_rejected.json / decision_rejected.json instead.
+
 Nothing is submitted: a human uploads the D-Plan if the Validator passes.
 """
 
 import argparse
 import json
+import shutil
 import sys
 from collections.abc import Sequence
 from datetime import date, datetime
@@ -37,18 +41,16 @@ from dplan.assembler import (
     taipei_now,
 )
 from dplan.briefing import load_strategy, recent_plans
-from dplan.context import (
-    CONTEXT_FILENAME,
-    ContextError,
-    build_context,
-    initial_state,
-    load_state,
-)
+from dplan.context import CONTEXT_FILENAME, ContextError, prepare_context
 from dplan.core.active_share import EtfHoldings, load_etf_holdings
 from dplan.core.report import ValidationReport
+from dplan.datapack import DataPackError
 from dplan.decision import DecisionResult, decide
+from dplan.drift import drift_days
+from dplan.etf_holdings import download_holdings, etf_codes, oldest_as_of
 from dplan.llm import LLMCall, LLMClient, LLMError, make_client
-from dplan.market_data import MarketDataError, get_daily_quotes, previous_trading_day
+from dplan.llm.checked import AnswerRejectedError
+from dplan.market_data import MarketDataError
 from dplan.market_inferencer import MarketAnalysis, infer_market
 from dplan.models import (
     Observation,
@@ -63,7 +65,7 @@ from dplan.settings import load_settings
 from dplan.validator import validate_file
 
 STAGES = ("context", "analysis", "decision", "assemble")
-BENCHMARKS_DIR = REPO_ROOT / "data" / "active_etfs" / "holdings"
+BENCHMARKS_DIR = REPO_ROOT / "data" / "active_etfs"
 
 
 class PipelineError(Exception):
@@ -107,21 +109,37 @@ def _read_sources(path: Path) -> list[dict[str, Any]]:
     return sources
 
 
+def _save_rejections(path: Path, error: AnswerRejectedError) -> None:
+    """When a stage gives up, keep every rejected answer and its problems for review."""
+    path.write_text(
+        json.dumps([r.model_dump() for r in error.rejected], ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+
 def load_benchmarks(directory: Path = BENCHMARKS_DIR) -> list[EtfHoldings]:
-    """Active ETF top-15 holdings; an empty list (Active Share reported as unchecked) if none."""
-    return [load_etf_holdings(p) for p in sorted(directory.glob("*.json"))]
+    """Active ETF top-15 holdings (<code>_<as_of>.json, the newest file per ETF); an empty list
+    (Active Share reported as unchecked) if none."""
+    newest: dict[str, Path] = {}
+    for path in sorted(directory.glob("[0-9]*_*.json")):  # sorted: later dates win
+        newest[path.stem.split("_")[0]] = path
+    return [load_etf_holdings(p) for p in newest.values()]
 
 
 # --- Stages ------------------------------------------------------------------------------------
 
 
-def run_context(day: date, state_path: Path | None, out_dir: Path) -> PortfolioContext:
-    state = load_state(state_path) if state_path else initial_state()
-    quotes = get_daily_quotes(previous_trading_day(day), load_universe())
-    context = build_context(day, state, quotes)
+def run_context(
+    day: date, datapack: Path | None, team_id: str, universe: Universe, out_dir: Path, log: Any
+) -> PortfolioContext:
+    context, notes = prepare_context(day, datapack=datapack, team_id=team_id, universe=universe)
+    if datapack is not None:  # keep the exact input of the run as evidence
+        shutil.copyfile(datapack, out_dir / "datapack.json")
     (out_dir / CONTEXT_FILENAME).write_text(
         json.dumps(context.model_dump(mode="json"), indent=2), encoding="utf-8"
     )
+    for note in notes:
+        log(f"[context]  NOTE {note}")
     return context
 
 
@@ -130,14 +148,18 @@ def run_analysis(
 ) -> MarketAnalysis:
     _write(out_dir / "run.json", RunInfo(started_at=taipei_now()))
     stage: ObservationStage = _read(out_dir / "observations.json", ObservationStage)
-    analysis = infer_market(
-        client,
-        observations=stage.observations,
-        context=context,
-        universe=universe,
-        strategy=load_strategy(),
-        recent=recent_plans(context.trade_date, runs_dir=out_dir.parent),
-    )
+    try:
+        analysis = infer_market(
+            client,
+            observations=stage.observations,
+            context=context,
+            universe=universe,
+            strategy=load_strategy(),
+            recent=recent_plans(context.trade_date, runs_dir=out_dir.parent),
+        )
+    except AnswerRejectedError as e:
+        _save_rejections(out_dir / "analysis_rejected.json", e)
+        raise
     _write(out_dir / "market_analysis.json", analysis)
     return analysis
 
@@ -150,14 +172,19 @@ def run_decision(
     out_dir: Path,
 ) -> DecisionResult:
     analysis: MarketAnalysis = _read(out_dir / "market_analysis.json", MarketAnalysis)
-    result = decide(
-        client,
-        analysis=analysis,
-        context=context,
-        universe=universe,
-        strategy=load_strategy(),
-        benchmarks=benchmarks,
-    )
+    try:
+        result = decide(
+            client,
+            analysis=analysis,
+            context=context,
+            universe=universe,
+            strategy=load_strategy(),
+            benchmarks=benchmarks,
+            drift_days=drift_days(context.trade_date, runs_dir=out_dir.parent),
+        )
+    except AnswerRejectedError as e:
+        _save_rejections(out_dir / "decision_rejected.json", e)
+        raise
     _write(out_dir / "decisions.json", result)
     return result
 
@@ -212,7 +239,7 @@ def run_pipeline(
     client: LLMClient,
     team_id: str,
     from_stage: str = "context",
-    state_path: Path | None = None,
+    datapack: Path | None = None,
     runs_dir: Path = RUNS_DIR,
     log: Any = print,
 ) -> ValidationReport:
@@ -223,12 +250,16 @@ def run_pipeline(
     out_dir = runs_dir / day.isoformat()
     out_dir.mkdir(parents=True, exist_ok=True)
     universe = load_universe()
-    benchmarks = load_benchmarks()
 
     if "context" in todo:
-        context = run_context(day, state_path, out_dir)
+        context = run_context(day, datapack, team_id, universe, out_dir, log)
+        _, failed = download_holdings(etf_codes(), BENCHMARKS_DIR)
+        for code, error in failed.items():
+            log(f"[etf]      WARNING {code} holdings not updated, using older data: {error}")
     else:
         context = load_portfolio_context(out_dir / CONTEXT_FILENAME)
+    benchmarks = load_benchmarks()
+    log(f"[etf]      {len(benchmarks)} active ETFs, oldest as of {oldest_as_of(benchmarks)}")
     cash = context.cash / context.prev_nav
     log(f"[context]  NAV {context.prev_nav:,} | cash {cash:.2%} | {len(context.holdings)} holdings")
 
@@ -260,13 +291,13 @@ def main() -> int:
     parser.add_argument("--date", required=True, type=date.fromisoformat, help="trade date T")
     parser.add_argument("--from-stage", default="context", choices=STAGES)
     holdings = parser.add_mutually_exclusive_group()
-    holdings.add_argument("--initial", action="store_true", help="day 1: all cash")
-    holdings.add_argument("--state", type=Path, help="PortfolioState JSON (holdings after T-1)")
+    holdings.add_argument("--datapack", type=Path, help="the DataPack downloaded from the backend")
+    holdings.add_argument("--initial", action="store_true", help="dry run: all cash")
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")  # type: ignore[union-attr]
 
-    if args.from_stage == "context" and not (args.initial or args.state):
-        parser.error("the context stage needs --initial (day 1) or --state <file>")
+    if args.from_stage == "context" and not (args.initial or args.datapack):
+        parser.error("the context stage needs --datapack <file> (or --initial for a dry run)")
     settings = load_settings()
     if git_code_version().endswith("-dirty"):
         print("warning: uncommitted changes; commit before a real run (code_version)")
@@ -276,9 +307,16 @@ def main() -> int:
             client=make_client(settings.llm),
             team_id=settings.team_id,
             from_stage=args.from_stage,
-            state_path=args.state,
+            datapack=args.datapack,
         )
-    except (PipelineError, MarketDataError, ContextError, LLMError, AssemblyError) as e:
+    except (
+        PipelineError,
+        MarketDataError,
+        ContextError,
+        DataPackError,
+        LLMError,
+        AssemblyError,
+    ) as e:
         print(f"error: {e}")
         return 2
     if report.clean:

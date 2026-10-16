@@ -22,7 +22,7 @@ result = check_constraints(
     context=context,                 # 前日持股、現金、收盤價
     universe=universe,
     inference_ids={"I1", "I2", "I3"},
-    benchmarks=[],                   # 主動 ETF 持股；目前沒資料就傳空清單
+    benchmarks=load_benchmarks(),    # 主動 ETF 持股（dplan.pipeline.load_benchmarks）
 )
 
 result.passed              # True / False

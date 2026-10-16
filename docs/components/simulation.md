@@ -46,10 +46,10 @@ sim.weights_after     # {"2330": 0.219, ...}
 ## Active Share
 
 ```
-Active Share = ½ × Σ |我們的權重 − ETF 的權重|    （只比雙方各自的前 15 大持股）
+Active Share = ½ × Σ |我們的權重 − ETF 的權重|    （只比雙方各自的前 N 大持股，和每檔 ETF 分別比）
 ```
 
-規則沒說權重要用「佔 NAV 的比例」還是「前 15 大內重新正規化」，所以兩種都算，取比較低（比較嚴格）的那個。ETF 持股檔案的格式寫在 `core/active_share.py` 的 `EtfHoldings`。
+比賽辦法寫前 15 大，主辦單位 10/16 的回覆卻說前十大；權重是「佔 NAV 的比例」還是「前 N 大內重新正規化」也沒寫清楚。所以前 10、前 15 × 兩種權重，四種都算，取最低（最嚴格）的那個。ETF 持股檔案的格式寫在 `core/active_share.py` 的 `EtfHoldings`。
 
 ## 注意
 
@@ -57,4 +57,4 @@ Active Share = ½ × Σ |我們的權重 − ETF 的權重|    （只比雙方�
 - **缺收盤價會直接報錯**（`MissingPriceError`），不會自己猜一個價格。
 - **權重超標分兩種：**
   - 因為買進而超標，當天就會被警告。
-  - 因為股價上漲而超標，有 5 個交易日可以修正。
+  - 因為股價上漲而超標，有 5 個交易日可以修正。`dplan.drift` 會從 `runs/` 裡每天存的 `portfolio_context.json` 算出已經連續超標幾天，**滿 3 天還沒減碼，`DRIFT_TRIM` 就會退回決策**。DecisionModule 的提示詞也會列出這些股票。

@@ -2,9 +2,11 @@
 
     Active Share = 1/2 x sum |w_ours - w_etf|   over the union of both top-15 sets
 
-The rules do not say whether weights are NAV weights or renormalized within each top-15 set,
-so we compute both and use the lower (more conservative) value. Below 15% on two consecutive
-trading days can get the team disqualified.
+The rules PDF says top 15; the organizer's answer of 2026-10-16 says each ETF is checked
+separately against its "前十大持股及權重" published that day. The weight normalization is not
+specified either. So we compute top 10 and top 15, with NAV weights and renormalized weights,
+and use the lowest (most conservative) value. Below 15% on two consecutive trading days can get
+the team disqualified.
 """
 
 import json
@@ -14,6 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, model_validator
 
 TOP_N = 15
+TOP_N_VARIANTS = (10, 15)  # rules PDF: 15; organizer's answer (2026-10-16): 10
 
 
 class EtfHoldings(BaseModel):
@@ -58,18 +61,19 @@ def _renormalize(weights: dict[str, float]) -> dict[str, float]:
 
 
 def active_share(
-    ours: dict[str, float], benchmark: dict[str, float], *, renormalize: bool
+    ours: dict[str, float], benchmark: dict[str, float], *, renormalize: bool, n: int = TOP_N
 ) -> float:
-    """Active Share between the top-15 sets of two weight maps."""
-    a, b = top_n(ours), top_n(benchmark)
+    """Active Share between the top-n sets of two weight maps."""
+    a, b = top_n(ours, n), top_n(benchmark, n)
     if renormalize:
         a, b = _renormalize(a), _renormalize(b)
     return 0.5 * sum(abs(a.get(t, 0.0) - b.get(t, 0.0)) for t in a.keys() | b.keys())
 
 
 def conservative_active_share(ours: dict[str, float], benchmark: dict[str, float]) -> float:
-    """The lower of the NAV-weight and renormalized variants."""
+    """The lowest over top 10 / top 15 and NAV-weight / renormalized variants."""
     return min(
-        active_share(ours, benchmark, renormalize=False),
-        active_share(ours, benchmark, renormalize=True),
+        active_share(ours, benchmark, renormalize=renormalize, n=n)
+        for n in TOP_N_VARIANTS
+        for renormalize in (False, True)
     )

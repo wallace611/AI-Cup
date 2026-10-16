@@ -5,11 +5,11 @@ ConstraintChecker (internal buffers, fees included). Each rule takes a Portfolio
 returns findings. Severity mirrors how the organizer treats the problem.
 """
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 
 from dplan.core.active_share import EtfHoldings, conservative_active_share
-from dplan.core.limits import Limits
+from dplan.core.limits import DRIFT_FORCE_DAYS, Limits
 from dplan.core.proposal import TradeProposal
 from dplan.core.report import Finding, Severity
 from dplan.core.simulate import Simulation, simulate
@@ -26,6 +26,8 @@ class PortfolioEvaluation:
     sim: Simulation
     # None: Active Share is not checked at all. Empty: checked, but no data (reported as INFO).
     benchmarks: Sequence[EtfHoldings] | None = None
+    # {ticker: consecutive T-1 closes over the official cap}; empty when unknown (Validator).
+    drift_days: Mapping[str, int] = field(default_factory=dict)
 
     @classmethod
     def build(
@@ -37,9 +39,12 @@ class PortfolioEvaluation:
         *,
         include_fees: bool,
         benchmarks: Sequence[EtfHoldings] | None = None,
+        drift_days: Mapping[str, int] | None = None,
     ) -> "PortfolioEvaluation":
         sim = simulate(context, proposal.orders, include_fees=include_fees)
-        return cls(proposal, context, universe, limits, include_fees, sim, benchmarks)
+        return cls(
+            proposal, context, universe, limits, include_fees, sim, benchmarks, drift_days or {}
+        )
 
 
 PortfolioRule = Callable[[PortfolioEvaluation], list[Finding]]
@@ -205,7 +210,8 @@ def check_holding_count(ev: PortfolioEvaluation) -> list[Finding]:
 
 def check_weight_limit(ev: PortfolioEvaluation) -> list[Finding]:
     """Weight caps. Exceeding a cap by buying is a warning the same day; exceeding it through
-    price drift only must be fixed within 5 trading days, which the ledger tracks."""
+    price drift only must be fixed within 5 trading days (dplan.drift counts the days and
+    DRIFT_TRIM forces the trim)."""
     bought = {o.ticker for o in ev.proposal.orders if o.side == "BUY"}
     findings = []
     for ticker, weight in sorted(ev.sim.weights_after.items()):
@@ -221,6 +227,23 @@ def check_weight_limit(ev: PortfolioEvaluation) -> list[Finding]:
                 "drift; it must be trimmed within 5 trading days"
             )
             findings.append(_finding("WEIGHT_LIMIT", Severity.INFO, msg))
+    return findings
+
+
+def check_drift_trim(ev: PortfolioEvaluation) -> list[Finding]:
+    """A stock over the cap through price drift for DRIFT_FORCE_DAYS closes must be trimmed today
+    to within the cap (the organizer warns on the 6th day; we act well before)."""
+    findings = []
+    for ticker, days in sorted(ev.drift_days.items()):
+        weight = ev.sim.weights_after.get(ticker, 0.0)
+        cap = ev.limits.weight_cap(ticker)
+        if days >= DRIFT_FORCE_DAYS and weight > cap:
+            msg = (
+                f"{ticker} has closed above its cap through price drift for {days} trading days "
+                f"(the organizer warns after 5); TRIM it to at most {_pct(cap)} today, "
+                f"it would be {_pct(weight)}"
+            )
+            findings.append(_finding("DRIFT_TRIM", Severity.REJECT, msg))
     return findings
 
 
@@ -260,5 +283,6 @@ PORTFOLIO_RULES: dict[str, PortfolioRule] = {
     "CASH_LIMIT": check_cash_limit,
     "HOLDING_COUNT": check_holding_count,
     "WEIGHT_LIMIT": check_weight_limit,
+    "DRIFT_TRIM": check_drift_trim,
     "ACTIVE_SHARE": check_active_share,
 }

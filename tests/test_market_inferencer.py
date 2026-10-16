@@ -161,3 +161,24 @@ def test_recent_plans_are_read_from_dated_run_folders(tmp_path: Path) -> None:
     assert text.startswith("2026-10-27: regime neutral")
     assert "TRIM 2330 -> 23.0%" in text
     assert history_text([]) == "None: this is our first trading day."
+
+
+# --- Rejected answers are kept as evidence -----------------------------------------------------
+
+
+def test_rejected_answers_are_kept_with_their_problems() -> None:
+    bad = VIEW.model_copy(update={"basis_refs": ["O9"]})
+    result = run(FakeLLMClient([bad, VIEW, INFERENCES]))
+    [rejection] = result.rejected
+    assert rejection.stage == "market_view"
+    assert rejection.answer["basis_refs"] == ["O9"]
+    assert "basis_refs cites ['O9']" in rejection.problems[0]
+
+
+def test_stage_two_failure_keeps_stage_one_evidence() -> None:
+    bad_view = VIEW.model_copy(update={"basis_refs": ["O9"]})
+    partial = InferencesAnswer(inferences=INFERENCES.inferences[:1])
+    with pytest.raises(AnswerRejectedError) as caught:
+        run(FakeLLMClient([bad_view, VIEW, partial, partial]))
+    assert [r.stage for r in caught.value.rejected] == ["market_view", "inferences", "inferences"]
+    assert len(caught.value.calls) == 4

@@ -28,6 +28,23 @@ the pipeline after a technical failure (Validator rejection, API error, bad inpu
 must not re-run to pick a run whose trades they prefer: that is human intervention in trading
 decisions. Keep every run's artifacts under `runs/` as evidence that the agent decided.
 
+### Organizer answers (Slack Q&A, 2026-10-16)
+
+- The system provides holdings, cash and NAV as a download (the DataPack, §6.9). Feeding that
+  file to the agent is fine; the line not to cross is a human deciding the trades.
+- Active Share is checked against **each** active ETF separately, using the ETF's **top 10**
+  holdings and weights published that day (the rules PDF says top 15; see §6.5).
+- Uploads rejected for format or validation errors do not count toward the 25 per day.
+- The ETF strategy document is uploaded on the platform and cannot be changed afterwards.
+- Information public before 08:55 on T (news, pre-market data) may be used.
+- Validation, warning/rejection criteria and the ranking will be shown in the competition
+  system, open for testing from 2026-10-21.
+- For the code review, decisions, the D-Plan and order generation must match the version used
+  during the competition (another reason for `code_version` and the `runs/` artifacts).
+- No minimum fee and no discounts; fees, tax and settlement are computed by the system.
+- A successfully submitted D-Plan counts toward the 22 days even if that day's trades are voided.
+- Odd lots from stock dividends are handled by the system and added to NAV on the last day.
+
 ---
 
 ## 2. Reference documents (source of truth)
@@ -36,6 +53,7 @@ decisions. Keep every run's artifacts under `runs/` as evidence that the agent d
 |---|---|
 | `docs/rules/D-Plan.schema_v4.2.json` | JSON Schema. The only authority on field names and types |
 | `docs/rules/D-Plan_撰寫指南_v4.2.md` | Writing guide: reference chain, ID rules, order formula |
+| `docs/rules/DataPack_規格書_v4.3.md` | DataPack: our settled holdings, cash, NAV and compliance, downloaded daily |
 | `docs/rules/AI CUP 2026玉山人工智慧公開挑戰賽_比賽辦法_1005更新.pdf` | Competition rules: constraints, warnings, Active Share |
 | `docs/rules/玉山挑戰賽_投資組合及交易標的_150檔清單_v1.pdf` | Tradable universe (100 TWSE + 50 TPEx) |
 | `docs/rules/玉山挑戰賽_主動型ETF列表_v1.pdf` | Active ETFs used as Active Share benchmarks (list as of 2026-09-11) |
@@ -46,9 +64,10 @@ decisions. Keep every run's artifacts under `runs/` as evidence that the agent d
 
 If code and these documents disagree, the documents win. Never add fields that are not in the schema.
 
-`docs/rules/AICUP_2026_玉山_Agent基金經理人_競賽懶人包.pdf` is an unofficial summary and is partly
-outdated (it says Active Share uses top 10 and a 20% floor). The official rules (§六(十三)) say
-top 15 vs top 15 with a 15% floor. Always follow the official rules PDF.
+`docs/rules/AICUP_2026_玉山_Agent基金經理人_競賽懶人包.pdf` is an unofficial summary. On Active Share it
+says top 10 and a 20% floor; the official rules (§六(十三)) say top 15 and a 15% floor; the
+organizer's answer of 2026-10-16 says top 10 and did not restate the floor. Until the system
+(2026-10-21) shows the real rule, compute both top 10 and top 15 and keep the lower value.
 
 ---
 
@@ -68,10 +87,10 @@ easy to audit during the code review after the preliminary round.
 ## 4. Pipeline
 
 ```
-DailyUpdate ──> SystemStatus.json (PortfolioState: holdings + cash after T-1)
-                      │  + T-1 closes from TWSE / TPEx (data/market/<T-1>.json)
-                      ▼
-context [code]                  -> runs/<date>/portfolio_context.json
+DataPack (downloaded by hand from the backend: holdings, cash, NAV after T-1)
+      │  + T-1 closes from TWSE / TPEx (data/market/<T-1>.json) + active ETF holdings
+      ▼
+context [code]                  -> runs/<date>/datapack.json (copy) + portfolio_context.json
 SourceModule (owned by teammate, out of scope here)
       │  runs/<date>/sources.json
       ▼
@@ -109,10 +128,9 @@ Rules for the pipeline:
 │   └── etf_strategy.yaml       # our ETF theme and philosophy (injected into prompts)
 ├── data/
 │   ├── universe.json           # 150 tickers with market (twse/tpex) and sector
-│   ├── active_etfs/            # top-15 holdings of each active ETF, for Active Share
+│   ├── active_etfs/            # etf_list.json + daily holdings <code>_<as_of>.json, for Active Share
 │   ├── market/                 # cached daily quotes of the universe, one file per market date
 │   ├── trading_holidays.json   # market-closed dates (TWSE holiday schedule)
-│   └── ledger/                 # daily SystemStatus snapshots
 ├── docs/
 │   ├── rules/                  # organizer documents (source of truth, never edit)
 │   └── components/             # our component docs (see §8)
@@ -124,7 +142,10 @@ Rules for the pipeline:
 │   ├── llm/                    # LLMClient interface + providers; checked.py: ask, check, re-ask
 │   ├── briefing.py             # prompt text blocks: strategy, portfolio, observations, history
 │   ├── market_data.py          # trading calendar + T-1 quotes (close, volume, value) per stock
-│   ├── context.py              # PortfolioState + T-1 closes -> PortfolioContext
+│   ├── datapack.py             # the organizer's DataPack -> PortfolioContext
+│   ├── context.py              # DataPack (or all cash) + T-1 closes -> PortfolioContext
+│   ├── drift.py                # days each holding has been over its cap (from runs/ history)
+│   ├── etf_holdings.py         # active ETF holdings from MoneyDJ -> data/active_etfs/<code>_<date>.json
 │   ├── observation.py
 │   ├── market_inferencer.py
 │   ├── decision.py
@@ -133,7 +154,6 @@ Rules for the pipeline:
 │   ├── assembler.py
 │   ├── validator/              # schema -> model -> doc rules -> portfolio rules (OFFICIAL_LIMITS)
 │   │                           #   CLI: python -m dplan.validator <files> [--context ctx.json]
-│   ├── ledger.py               # DailyUpdate
 │   ├── fallback.py             # manual last-resort no-trade plan
 │   └── pipeline.py             # entry point: python -m dplan.pipeline (stages: context,
 │                               #   analysis, decision, assemble; validation always runs)
@@ -179,7 +199,7 @@ and `content_as_of` / `fetched_at` (for the look-ahead check).
 
 ### 6.4 DecisionModule [LLM]
 
-- Inputs: market_view, inferences, SystemStatus (holdings, cash, NAV, weights), universe.
+- Inputs: market_view, inferences, PortfolioContext (holdings, cash, NAV, weights), universe.
 - Output: `decisions` (BUY / ADD / TRIM / SELL_ALL with `target_weight` and `inference_refs`)
   and `no_trade_decisions`.
 - Every holding from yesterday must appear in exactly one of the two lists.
@@ -206,13 +226,17 @@ Simulate the portfolio after orders using T-1 closing prices, then check:
 | Cash after orders | inside `target_cash_pct_range` | none |
 | `funding_for` | removing those sells pushes cash below the declared lower bound | none |
 | Coverage | yesterday's holdings in decisions XOR no_trade_decisions | none |
-| Active Share | ≥ 15% vs every active ETF's top 15 | warn below 25% |
+| Active Share | ≥ 15% vs every active ETF, separately | warn below 25% |
 
-Active Share = 0.5 × Σ |w_ours − w_etf| over the union of both top-15 sets. The normalization is
-not specified by the rules, so compute both (NAV weights and top-15 renormalized) and use the lower.
+Active Share = 0.5 × Σ |w_ours − w_etf| over the union of both top-N sets. N is 15 in the rules PDF
+and 10 in the organizer's answer, and the normalization is not specified, so compute top 10 and
+top 15, each with NAV weights and renormalized weights, and use the lowest of the four. The ETF
+holdings come from MoneyDJ (`dplan.etf_holdings`), refreshed by the pipeline's context stage.
 
 Overweight caused by price drift (not by buying) must be trimmed within 5 trading days.
-Track drift age in the ledger and force a TRIM decision before day 5.
+`dplan.drift` counts the consecutive closes over the cap from the saved
+`runs/<date>/portfolio_context.json` files; from day 3 (`DRIFT_FORCE_DAYS`) the DRIFT_TRIM rule
+rejects a plan that does not trim the stock back within the cap.
 
 Return a structured list of violations with human-readable reasons for the retry prompt.
 
@@ -249,23 +273,21 @@ Required test results:
 - TEAM_043 fixture fails with: orphan reference `I9` in D3 (reject), 2330 shares 3000 vs formula 2000
   (warn), posture `reduce` but net buy with estimated cash 3.75% (warn).
 
-### 6.9 DailyUpdate / ledger [code]
+### 6.9 DataPack [code]
 
-The competition system does not provide holdings to the agent. We keep our own ledger and
-reconcile against the official NAV table (published around 19:00).
+The system computes fills, fees, tax and settlement; we do not keep our own ledger. Each day a
+human downloads the DataPack (後台 → 文件繳交 → 下載資料包, spec `DataPack_規格書_v4.3.md`) and
+passes it to the pipeline (`--datapack`). `dplan.datapack` turns it into the PortfolioContext:
 
-```
-fill_price = trade_value / trade_volume            # from TWSE / TPEx after-hours data
-buy_cost   = shares * fill_price * (1 + 0.001425)
-sell_net   = shares * fill_price * (1 - 0.001425 - 0.003)
-nav        = sum(shares * close_price) + cash
-```
-
-- A stock with no trades that day: treat its order as unfilled (pending confirmation).
-- Fee rounding mode is configurable in `settings.yaml` until confirmed.
-- Dividends and splits are accumulated by the organizer and only added at the end; do not apply them.
-- If our NAV differs from the official NAV beyond tolerance, stop with an error and refuse the next run
-  until the ledger is reconciled.
+- `prev_nav` = `account.nav_tradable` (the denominator of every weight), `cash` = `account.cash`,
+  holdings = `holdings[].shares > 0`; `receivable_shares` (stock dividends) are not tradable.
+- Held stocks are priced at the DataPack's `close_price`; other stocks at our T-1 quotes.
+  Disagreements are reported, not hidden.
+- Refuse a pack for another team or trade date, with `as_of_date` other than T-1, or with
+  `missing` containing `prev_settlement` (not settled yet: download again later).
+- Report to the human: `prev_day_orders.outcome == "voided"` with its reasons, `excluded_codes`,
+  and the violation count (3 = disqualified).
+- Without a DataPack (dry runs before the competition) `--initial` plans from all cash.
 
 ### 6.10 Fallback plan [code]
 
@@ -329,8 +351,8 @@ pytest                                    # all tests
 ruff check . && ruff format .
 python -m dplan.llm --list-models         # model ids the configured account can call
 python -m dplan.llm --ping                # one structured call with the configured model
-python -m dplan.pipeline --date 2026-10-27 --initial   # full run, day 1 (nothing is submitted)
-python -m dplan.pipeline --date 2026-10-28 --state holdings.json   # later days
+python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (nothing is submitted)
+python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
 python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from a stage
 ```
 
@@ -340,7 +362,7 @@ python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from
 
 1. Pydantic models from the schema + Validator, tested on TEAM_042 / TEAM_043.
 2. OrderGenerationModule and ConstraintChecker with unit tests.
-3. Ledger (DailyUpdate) with a replay test over a few historical days.
+3. Market data, DataPack -> PortfolioContext (replaces the planned ledger).
 4. Assembler, plus the fallback no-trade plan command.
 5. LLMClient + ObservationModule, using sample `sources.json` from the teammate.
 6. MarketInferencer, then DecisionModule with the retry loop.
@@ -351,8 +373,8 @@ python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from
 
 ## 11. Open questions (do not guess; ask the team)
 
-- Exact format of `sources.json` raw content fields from the SourceModule teammate.
-- Whether the backend holdings page has an API or download, and whether the NAV table lists per-stock holdings.
-- Fee and tax rounding mode, and any minimum fee.
-- Handling of orders for a stock with no trades on the day.
-- Active Share weight normalization and the date of the benchmark ETF holdings.
+- Where the raw content of each source comes from (sources.json is in the official format, which
+  has no content field): a separate file per source, an internal field, or fetching the url.
+- Active Share: top 10 or 15, the floor (15% or 20%), and the weight normalization. Check the
+  competition system when it opens on 2026-10-21.
+- Which checks reject an upload and which only warn: shown in the system from 2026-10-21.

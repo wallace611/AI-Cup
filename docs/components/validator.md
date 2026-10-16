@@ -65,6 +65,7 @@ REJECT: 4 finding(s)
 | `ID_FORMAT`、`REF_ORPHAN`、`REF_UNUSED`、`TIME_LOOKAHEAD`、`FILENAME` | `validator/doc_rules.py` | 否，只在 Validator |
 | `ORDER_DECISION`、`TICKER_DUP`、`ACTION_WEIGHT`、`FUNDING_TARGET`、`CASH_RANGE_ORDER` | `core/decision_rules.py` | 是 |
 | `OVERSELL`、`ACTION_STATE`、`COVERAGE`、`UNIVERSE`、`POSTURE_DIRECTION`、`CASH_TARGET`、`FUNDING_GAP`、`CASH_LIMIT`、`HOLDING_COUNT`、`WEIGHT_LIMIT`、`ACTIVE_SHARE` | `core/rules.py` | 是 |
+| `DRIFT_TRIM` | `core/rules.py` | 只在 ConstraintChecker（需要 `runs/` 的歷史天數） |
 | `ORDER_FORMULA` | `validator/formula.py` | 否，委託本來就由它產生 |
 
 每條規則的說明寫在程式碼的 docstring 裡。

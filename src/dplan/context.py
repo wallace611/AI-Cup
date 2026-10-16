@@ -1,10 +1,10 @@
 """Build the PortfolioContext for a trade date: our holdings after T-1 plus T-1 closes [code].
 
-Where the holdings come from is decided elsewhere (day 1: all cash; later: the ledger, or a
-copy of the competition backend's holdings). This module only joins them with market data:
+In the competition the holdings, cash and NAV come from the organizer's DataPack (dplan.datapack).
+Without one (dry runs before the competition) the portfolio is all cash:
 
-    python -m dplan.context --date 2026-10-27 --initial
-    python -m dplan.context --date 2026-10-28 --state data/ledger/2026-10-27.json
+    python -m dplan.context --date 2026-10-28 --datapack datapack.json
+    python -m dplan.context --date 2026-10-15 --initial
 """
 
 import argparse
@@ -15,6 +15,13 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from dplan.datapack import (
+    DataPackError,
+    check_datapack,
+    context_from_datapack,
+    load_datapack,
+    price_differences,
+)
 from dplan.market_data import (
     DailyQuotes,
     MarketDataError,
@@ -22,7 +29,7 @@ from dplan.market_data import (
     is_trading_day,
     previous_trading_day,
 )
-from dplan.models import PortfolioContext, load_universe
+from dplan.models import PortfolioContext, Universe, load_universe
 from dplan.models.dplan import Ticker
 from dplan.paths import RUNS_DIR
 
@@ -49,10 +56,6 @@ class PortfolioState(BaseModel):
 
 def initial_state() -> PortfolioState:
     return PortfolioState(as_of=None, cash=INITIAL_CASH, holdings={})
-
-
-def load_state(path: Path) -> PortfolioState:
-    return PortfolioState.model_validate_json(path.read_text(encoding="utf-8"))
 
 
 def build_context(trade_date: date, state: PortfolioState, quotes: DailyQuotes) -> PortfolioContext:
@@ -82,32 +85,72 @@ def build_context(trade_date: date, state: PortfolioState, quotes: DailyQuotes) 
     )
 
 
+def prepare_context(
+    day: date,
+    *,
+    datapack: Path | None,
+    team_id: str,
+    universe: Universe,
+    refresh: bool = False,
+) -> tuple[PortfolioContext, list[str]]:
+    """The context for `day` from a DataPack (None: all cash, for dry runs), plus notes for the
+    human running the pipeline (voided orders, violations so far, price mismatches).
+
+    Raises ContextError, DataPackError or MarketDataError.
+    """
+    if not is_trading_day(day):
+        raise ContextError(f"{day} is not a trading day")
+    quotes = get_daily_quotes(previous_trading_day(day), universe, refresh=refresh)
+    if datapack is None:
+        return build_context(day, initial_state(), quotes), ["no DataPack: all-cash dry run"]
+
+    pack = load_datapack(datapack)
+    check_datapack(pack, day, team_id)
+    context = context_from_datapack(pack, quotes)
+    notes = []
+    orders = pack.prev_day_orders
+    if orders.outcome == "voided":
+        notes.append(f"the previous day's orders were VOIDED: {orders.void_reasons}")
+    if orders.excluded_codes:
+        notes.append(f"the previous day's orders for {orders.excluded_codes} did not fill")
+    if pack.compliance.violations:
+        notes.append(f"violation days so far: {pack.compliance.violations} (3 = disqualified)")
+    for incident in pack.compliance.incidents:
+        if incident.date == pack.as_of_date:
+            notes.append(f"{incident.status} {incident.check_code}: {incident.message}")
+    for code, (theirs, ours) in price_differences(pack, quotes).items():
+        notes.append(f"{code} close: DataPack {theirs:g}, exchange {ours:g} (DataPack used)")
+    return context, notes
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m dplan.context")
     parser.add_argument("--date", required=True, type=date.fromisoformat, help="trade date T")
     source = parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("--initial", action="store_true", help="day 1: all cash, no holdings")
-    source.add_argument("--state", type=Path, help="PortfolioState JSON (holdings after T-1)")
+    source.add_argument("--datapack", type=Path, help="the DataPack downloaded from the backend")
+    source.add_argument("--initial", action="store_true", help="dry run: all cash, no holdings")
     parser.add_argument("--refresh", action="store_true", help="download quotes even if cached")
     args = parser.parse_args()
 
-    if not is_trading_day(args.date):
-        print(f"error: {args.date} is not a trading day")
-        return 2
-    state = initial_state() if args.initial else load_state(args.state)
+    from dplan.settings import load_settings
+
     try:
-        quotes = get_daily_quotes(
-            previous_trading_day(args.date), load_universe(), refresh=args.refresh
+        context, notes = prepare_context(
+            args.date,
+            datapack=args.datapack,
+            team_id=load_settings().team_id,
+            universe=load_universe(),
+            refresh=args.refresh,
         )
-        context = build_context(args.date, state, quotes)
-    except (MarketDataError, ContextError) as e:
+    except (MarketDataError, ContextError, DataPackError) as e:
         print(f"error: {e}")
         return 2
+    for note in notes:
+        print(f"note: {note}")
 
     out = RUNS_DIR / args.date.isoformat() / CONTEXT_FILENAME
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(context.model_dump(mode="json"), indent=2), encoding="utf-8")
-    print(f"closes of {quotes.date} ({len(quotes.quotes)} traded, no trades: {quotes.no_trade})")
     print(
         f"prev_nav {context.prev_nav:,} | cash {context.cash:,} "
         f"({context.cash / context.prev_nav:.2%}) | holdings {len(context.holdings)}"

@@ -25,7 +25,7 @@ from dplan.briefing import (
 )
 from dplan.core.limits import INTERNAL_LIMITS, Limits
 from dplan.llm import LLMCall, LLMClient
-from dplan.llm.checked import ask_checked
+from dplan.llm.checked import AnswerRejectedError, Rejection, ask_checked
 from dplan.market_data import previous_trading_day
 from dplan.models import (
     DPlan,
@@ -79,6 +79,7 @@ class MarketAnalysis(BaseModel):
     inferences: list[Inference]
     inference_tickers: dict[InfId, list[Ticker]]  # internal: which stocks each inference covers
     llm_calls: list[LLMCall]
+    rejected: list[Rejection] = []  # answers sent back before these passed
 
 
 # --- Checks ------------------------------------------------------------------------------------
@@ -205,7 +206,7 @@ def infer_market(
         cash_floor=limits.min_cash_pct,
         cash_ceiling=limits.max_cash_pct,
     )
-    view_answer, calls = ask_checked(
+    view_answer, calls, rejected = ask_checked(
         client,
         prompt,
         MarketViewAnswer,
@@ -222,13 +223,17 @@ def infer_market(
         universe=universe_text(universe),
         min_candidates=limits.min_holdings,
     )
-    answer, more_calls = ask_checked(
-        client,
-        prompt,
-        InferencesAnswer,
-        lambda a: check_inferences(a, observations, context, universe),
-        stage="inferences",
-    )
+    try:
+        answer, more_calls, more_rejected = ask_checked(
+            client,
+            prompt,
+            InferencesAnswer,
+            lambda a: check_inferences(a, observations, context, universe),
+            stage="inferences",
+        )
+    except AnswerRejectedError as e:  # keep stage-1 rejections and calls in the evidence
+        e.rejected[:0], e.calls[:0] = rejected, calls
+        raise
 
     inferences, tickers = [], {}
     for n, item in enumerate(answer.inferences, start=1):
@@ -248,4 +253,5 @@ def infer_market(
         inferences=inferences,
         inference_tickers=tickers,
         llm_calls=calls + more_calls,
+        rejected=rejected + more_rejected,
     )
