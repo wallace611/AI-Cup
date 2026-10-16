@@ -2,7 +2,7 @@
 # commit it so code_version changes too (CLAUDE.md §7). Secrets never go in this file.
 
 # Assigned by the organizer after registration; must match the D-Plan file name.
-team_id: TEAM_TBD
+team_id: TEAM_11381
 
 llm:
   provider: gemini

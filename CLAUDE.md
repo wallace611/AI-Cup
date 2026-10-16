@@ -133,6 +133,8 @@ Rules for the pipeline:
 │   ├── trading_holidays.json   # market-closed dates (TWSE holiday schedule)
 ├── docs/
 │   ├── rules/                  # organizer documents (source of truth, never edit)
+│   ├── runbook.md              # daily operation: inputs, command, checks, what to do on errors
+│   ├── codebook.md             # top-level functions for writing code against the agent
 │   └── components/             # our component docs (see §8)
 ├── prompts/                    # versioned prompt templates (count as code)
 ├── src/dplan/
@@ -337,6 +339,8 @@ example), indexed by `docs/components/README.md`. Keep them in sync with the cod
   page it belongs to, and link it from the README.
 - Keep each page short enough to read in a minute. Details belong in docstrings; the page only
   says where to look.
+- `docs/codebook.md` documents the top-level functions (`run_pipeline`, `get_daily_quotes`,
+  loaders, exceptions). Update it in the same change whenever one of their signatures changes.
 
 ### Demos (`scripts/demo_<component>.py`)
 

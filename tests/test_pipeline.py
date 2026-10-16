@@ -7,12 +7,13 @@ from pathlib import Path
 import pytest
 
 from conftest import HELD, NEW, make_context
+from dplan import pipeline
 from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem
 from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
 from dplan.market_inferencer import InferencesAnswer, MarketViewAnswer, StockInference
-from dplan.models import Observation, load_dplan
-from dplan.pipeline import ObservationStage, PipelineError, run_pipeline
+from dplan.models import Observation, load_dplan, load_universe
+from dplan.pipeline import ObservationStage, PipelineError, run_context, run_pipeline
 
 DAY = date(2026, 10, 27)
 WEAK = HELD[0]
@@ -129,3 +130,22 @@ def test_a_stage_that_gives_up_leaves_its_rejected_answers(runs: Path) -> None:
         run(runs, FakeLLMClient([VIEW, INFERENCES, greedy, greedy, greedy, greedy]), "analysis")
     path = runs / DAY.isoformat() / "decision_rejected.json"
     assert len(json.loads(path.read_text(encoding="utf-8"))) == 4
+
+
+# --- The DataPack copy -------------------------------------------------------------------------
+
+
+def test_datapack_is_copied_into_the_run_folder(
+    runs: Path, tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipeline, "prepare_context", lambda *_, **__: (make_context(), []))
+    downloads = tmp_path_factory.mktemp("downloads") / "datapack.json"
+    downloads.write_text('{"from": "the backend"}', encoding="utf-8")
+    day_dir = runs / DAY.isoformat()
+
+    run_context(DAY, downloads, "TEAM_TEST", load_universe(), day_dir, log=lambda _: None)
+    assert (day_dir / "datapack.json").read_text(encoding="utf-8") == '{"from": "the backend"}'
+
+    # Passing that copy itself (e.g. to re-run the day) must not fail on copying onto itself.
+    run_context(DAY, day_dir / "datapack.json", "TEAM_TEST", load_universe(), day_dir, log=print)
+    assert (day_dir / "datapack.json").read_text(encoding="utf-8") == '{"from": "the backend"}'

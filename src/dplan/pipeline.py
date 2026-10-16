@@ -143,7 +143,9 @@ def run_context(
         day, datapack=datapack, team_id=team_id, universe=universe, allow_unlisted=allow_unlisted
     )
     if datapack is not None:  # keep the exact input of the run as evidence
-        shutil.copyfile(datapack, out_dir / "datapack.json")
+        copy = out_dir / "datapack.json"
+        if not (copy.exists() and copy.samefile(datapack)):  # it may already be that copy
+            shutil.copyfile(datapack, copy)
     (out_dir / CONTEXT_FILENAME).write_text(
         json.dumps(context.model_dump(mode="json"), indent=2), encoding="utf-8"
     )
