@@ -77,17 +77,16 @@ SourceModule (owned by teammate, out of scope here)
       ▼
 ObservationModule  [LLM]        -> runs/<date>/observations.json
       ▼
-MarketInferencer   [LLM]        -> runs/<date>/market_view.json + inferences.json
+MarketInferencer   [LLM]        -> runs/<date>/market_analysis.json (+ run.json: start time)
       ▼                             (stage 1: market_view, stage 2: per-stock inferences)
-DecisionModule     [LLM] <──┐   -> runs/<date>/decisions.json
-      ▼                     │ invalid (with reasons, max 3 retries)
-ConstraintChecker  [code] ──┘
+DecisionModule     [LLM] <──┐   -> runs/<date>/decisions.json (decisions, no_trade, orders,
+      ▼                     │ invalid (with reasons, max 3 retries)   simulation, LLM calls)
+ConstraintChecker  [code] ──┘   (generates the orders with the official formula)
       ▼ valid
-OrderGenerationModule [code]    -> runs/<date>/orders.json
-      ▼
 Assembler          [code]       -> runs/<date>/D-Plan_<team_id>_<date>.json
       ▼
-Validator          [code]       -> pass: a human uploads the file / fail: fix the cause, re-run
+Validator          [code]       -> runs/<date>/validation.txt
+                                   pass: a human uploads the file / fail: fix the cause, re-run
 ```
 
 Rules for the pipeline:
@@ -136,7 +135,8 @@ Rules for the pipeline:
 │   │                           #   CLI: python -m dplan.validator <files> [--context ctx.json]
 │   ├── ledger.py               # DailyUpdate
 │   ├── fallback.py             # manual last-resort no-trade plan
-│   └── pipeline.py             # entry point
+│   └── pipeline.py             # entry point: python -m dplan.pipeline (stages: context,
+│                               #   analysis, decision, assemble; validation always runs)
 ├── runs/                       # per-day artifacts (git-ignored except samples)
 └── tests/
 ```
@@ -329,8 +329,9 @@ pytest                                    # all tests
 ruff check . && ruff format .
 python -m dplan.llm --list-models         # model ids the configured account can call
 python -m dplan.llm --ping                # one structured call with the configured model
-python -m dplan.pipeline --date 2026-10-27 --dry-run   # full run, no submission
-python -m dplan.pipeline --date 2026-10-27 --from-stage decision   # resume from a stage
+python -m dplan.pipeline --date 2026-10-27 --initial   # full run, day 1 (nothing is submitted)
+python -m dplan.pipeline --date 2026-10-28 --state holdings.json   # later days
+python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from a stage
 ```
 
 ---

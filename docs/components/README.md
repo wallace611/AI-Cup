@@ -6,6 +6,7 @@
 |---|---|---|
 | [data.md](data.md) | 資料與設定檔 | 150 檔股票池、主動型 ETF 清單、我們的 ETF 策略 |
 | [models.md](models.md) | `dplan.models` | 所有模組之間傳遞資料用的格式（D-Plan、持股狀態、股票池） |
+| [pipeline.md](pipeline.md) | `dplan.pipeline` | **從這裡開始**：一個指令跑完一天，每一段寫到 `runs/<日期>/` |
 | [market_data.md](market_data.md) | `dplan.market_data`、`dplan.context` | 交易日曆、抓前一日收盤價，組出當天的持股狀態 |
 | [simulation.md](simulation.md) | `dplan.core` | 模擬「委託成交後組合長怎樣」，以及各種共用的檢查規則 |
 | [orders.md](orders.md) | `dplan.orders` | 用官方公式把決策換算成委託股數 |
@@ -32,7 +33,7 @@ Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（Obse
                        組裝 D-Plan → Validator → 人工上傳   ← [code] 負責計算與把關
 ```
 
-目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm（介面與 Gemini 連線）、market_inferencer、decision。
+目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm（介面與 Gemini 連線）、market_inferencer、decision、pipeline。尚未完成：ObservationModule、ledger。
 
 ## 範例程式
 
@@ -42,5 +43,5 @@ Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（Obse
 conda activate ai-cup
 python scripts/demo_context.py       # 換成 models、orders、simulation、constraints、
                                      #   assembler、fallback、validator、llm、
-                                     #   market_inferencer、decision
+                                     #   market_inferencer、decision、pipeline
 ```
