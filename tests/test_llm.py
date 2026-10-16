@@ -162,7 +162,7 @@ def test_fake_client_returns_queued_answers_and_records_prompts() -> None:
     assert fake.generate_structured("a", Answer).output.value == 1
     assert fake.generate_structured("b", Answer).output.value == 2
     assert fake.prompts == ["a", "b"]
-    with pytest.raises(LLMResponseError):
+    with pytest.raises(LLMError, match="no answers left"):
         fake.generate_structured("c", Answer)
 
 

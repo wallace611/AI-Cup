@@ -8,7 +8,6 @@ import pytest
 
 from conftest import HELD, NEW, TEAM_042, make_context
 from dplan.briefing import history_text, load_strategy, portfolio_text, recent_plans
-from dplan.llm import LLMResponseError
 from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
 from dplan.market_inferencer import (
@@ -139,14 +138,21 @@ def test_tickers_are_an_enum_of_the_universe() -> None:
     schema = json.dumps(inferences_answer_for(universe).model_json_schema())
     assert '"enum": [' in schema and '"2330"' in schema  # what the model is given
 
-    outside = INFERENCES.inferences[0].model_copy(update={"tickers": ["9999"]})
-    with pytest.raises(LLMResponseError, match="9999"):  # cannot pass the answer schema
-        run(FakeLLMClient([VIEW, InferencesAnswer(inferences=[outside])]))
+    outside = InferencesAnswer(
+        inferences=[INFERENCES.inferences[0].model_copy(update={"tickers": ["9999"]})]
+    )
+    with pytest.raises(AnswerRejectedError, match=r"could not be read.*inferences\.0\.tickers"):
+        run(FakeLLMClient([VIEW, *[outside] * ATTEMPTS]))
 
 
-def test_schema_mismatch_is_not_retried() -> None:
-    with pytest.raises(LLMResponseError):
-        run(FakeLLMClient(['{"regime": "sideways"}']))
+def test_unreadable_answer_is_asked_again_with_a_note() -> None:
+    cut_off = '{"basis_refs": ["O1"], "cash_pct_min": 0.0500000000000000000000'
+    client = FakeLLMClient([cut_off, VIEW, INFERENCES])
+    result = run(client)
+    assert result.market_view.basis_refs == ["O1"]
+    assert "at most 4 decimal places" in client.prompts[1]  # a different prompt
+    [rejection] = result.rejected
+    assert "unreadable" in rejection.answer
 
 
 # --- Briefing blocks ---------------------------------------------------------------------------

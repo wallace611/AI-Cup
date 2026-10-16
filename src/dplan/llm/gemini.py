@@ -13,6 +13,11 @@ from pydantic import ValidationError
 from dplan.llm.base import LLMConfigError, LLMError, LLMResponseError, LLMResult, T
 from dplan.settings import LLMSettings
 
+# Room for the answer itself, on top of any thinking budget. A runaway answer (a number written
+# as an endless run of digits) is cut off here instead of running on for tens of thousands of
+# tokens; the cut-off answer fails to parse and the stage re-asks (dplan.llm.checked).
+MAX_ANSWER_TOKENS = 16_384
+
 # Quota (429) and server-side errors are worth retrying; anything else is a real failure.
 RETRYABLE_CODES = {429, 500, 502, 503, 504}
 
@@ -60,6 +65,7 @@ class GeminiClient:
             response_mime_type="application/json",
             response_json_schema=schema.model_json_schema(),
             thinking_config=types.ThinkingConfig(thinking_budget=budget) if budget else None,
+            max_output_tokens=MAX_ANSWER_TOKENS + (budget or 0),
         )
         response = self._call(prompt, config)
 

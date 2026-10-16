@@ -5,7 +5,6 @@ import pytest
 from conftest import HELD, NEW, make_context
 from dplan.briefing import load_strategy
 from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem, decide, net_flow_budget
-from dplan.llm import LLMResponseError
 from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
 from dplan.market_inferencer import MarketAnalysis
@@ -146,8 +145,8 @@ def test_decision_tickers_are_an_enum_of_the_universe() -> None:
         update={"decisions": [GOOD.decisions[0], GOOD.decisions[1].model_copy(
             update={"ticker": "9999"})]}
     )  # fmt: skip
-    with pytest.raises(LLMResponseError, match="9999"):
-        run(outside)
+    with pytest.raises(AnswerRejectedError, match=r"could not be read.*decisions\.1\.ticker"):
+        run(outside, outside, outside, outside)
 
 
 # --- Net-buying budget -------------------------------------------------------------------------
@@ -197,8 +196,8 @@ def test_funding_for_is_limited_to_five_by_the_answer_schema() -> None:
         update={"decisions": [GOOD.decisions[0].model_copy(
             update={"funding_for": [NEW, *HELD[1:6]]}), GOOD.decisions[1]]}
     )  # fmt: skip
-    with pytest.raises(LLMResponseError, match="funding_for"):
-        run(six)
+    with pytest.raises(AnswerRejectedError, match="funding_for"):
+        run(six, six, six, six)
 
 
 def test_format_and_cash_problems_come_back_together() -> None:

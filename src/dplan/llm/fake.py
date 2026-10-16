@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 from pydantic import BaseModel, ValidationError
 
-from dplan.llm.base import LLMResponseError, LLMResult, T
+from dplan.llm.base import LLMError, LLMResponseError, LLMResult, T
 
 
 class FakeLLMClient:
@@ -28,7 +28,7 @@ class FakeLLMClient:
         self.prompts.append(prompt)
         self.stages.append(stage)
         if not self._answers:
-            raise LLMResponseError("FakeLLMClient has no answers left")
+            raise LLMError("FakeLLMClient has no answers left")  # a test setup error
         answer = self._answers.pop(0)
         try:  # same contract as the real providers
             if isinstance(answer, str):
