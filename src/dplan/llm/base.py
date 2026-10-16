@@ -55,6 +55,12 @@ class LLMClient(Protocol):
     provider: str
     model: str
 
-    def generate_structured(self, prompt: str, schema: type[T]) -> LLMResult[T]:
-        """Ask for a JSON answer matching `schema` (temperature 0) and validate it."""
+    def generate_structured(
+        self, prompt: str, schema: type[T], *, stage: str | None = None
+    ) -> LLMResult[T]:
+        """Ask for a JSON answer matching `schema` (temperature 0) and validate it.
+
+        `stage` names the pipeline stage (market_view, inferences, decision) so the provider
+        can apply per-stage settings such as the thinking budget.
+        """
         ...

@@ -187,3 +187,34 @@ def test_cash_violation_comes_back_with_how_much_to_cut() -> None:
         run(greedy, greedy, greedy, greedy)
     [hint] = [p for p in caught.value.problems if p.startswith("[BUDGET]")]
     assert "allowed -2.00% to +1.90%: cut about" in hint
+
+
+# --- Answer format problems -------------------------------------------------------------------
+
+
+def test_funding_for_is_limited_to_five_by_the_answer_schema() -> None:
+    six = GOOD.model_copy(
+        update={"decisions": [GOOD.decisions[0].model_copy(
+            update={"funding_for": [NEW, *HELD[1:6]]}), GOOD.decisions[1]]}
+    )  # fmt: skip
+    with pytest.raises(LLMResponseError, match="funding_for"):
+        run(six)
+
+
+def test_format_and_cash_problems_come_back_together() -> None:
+    both = GOOD.model_copy(
+        update={"decisions": [
+            GOOD.decisions[0].model_copy(update={"funding_for": ["2330"]}),  # no such buy
+            GOOD.decisions[1].model_copy(update={"target_weight": 0.09}),  # far over budget
+        ]}
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError) as caught:
+        run(both, both, both, both)
+    first = caught.value.rejected[0].problems
+    assert any("which have no BUY/ADD decision" in p for p in first)
+    assert any(p.startswith("[BUDGET]") for p in first)
+
+
+def test_decision_calls_carry_their_stage_name() -> None:
+    _, client = run(GOOD)
+    assert client.stages == ["decision"]

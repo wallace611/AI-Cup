@@ -20,9 +20,13 @@ class FakeLLMClient:
     def __init__(self, answers: Iterable[BaseModel | str]) -> None:
         self._answers = list(answers)
         self.prompts: list[str] = []
+        self.stages: list[str | None] = []
 
-    def generate_structured(self, prompt: str, schema: type[T]) -> LLMResult[T]:
+    def generate_structured(
+        self, prompt: str, schema: type[T], *, stage: str | None = None
+    ) -> LLMResult[T]:
         self.prompts.append(prompt)
+        self.stages.append(stage)
         if not self._answers:
             raise LLMResponseError("FakeLLMClient has no answers left")
         answer = self._answers.pop(0)

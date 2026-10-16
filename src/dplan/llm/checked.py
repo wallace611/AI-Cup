@@ -48,7 +48,7 @@ def ask_checked(
     rejected: list[Rejection] = []
     current = prompt
     for _ in range(attempts):
-        result = client.generate_structured(current, schema)
+        result = client.generate_structured(current, schema, stage=stage)
         calls.append(LLMCall.of(result))
         problems = check(result.output)
         if not problems:

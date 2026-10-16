@@ -22,6 +22,9 @@ class LLMSettings(BaseModel):
 
     provider: Literal["gemini"] = "gemini"
     model: str | None = None
+    # Tokens the model may spend reasoning before it answers, per stage (market_view,
+    # inferences, decision). A stage not listed answers without thinking.
+    thinking_budget: dict[str, int] = {}
     gemini: GeminiSettings = GeminiSettings()
 
 

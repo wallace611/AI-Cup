@@ -13,6 +13,8 @@
 
 固定規則：temperature 一律是 0，只接受 structured output（不解析自由文字），並記錄 token 用量給 `agent_metadata`。
 
+**思考（thinking）：** 預設不思考、直接作答。需要算數的階段可以在 `config/settings.yaml` 的 `llm.thinking_budget` 給思考預算，例如 `decision: 4096`（目前只開給 DecisionModule，因為它要把十幾筆權重變化加總、對上現金額度）。思考 token 算在輸出 token 裡計費；實測 DecisionModule 每次多用約 2,000–3,000 個輸出 token，但通常一次就通過。呼叫時用 `stage=` 指定階段名稱（`market_view`、`inferences`、`decision`），`ask_checked` 會自動帶上。
+
 ## 怎麼用
 
 ```python

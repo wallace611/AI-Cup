@@ -36,7 +36,9 @@ class DecisionItem(BaseModel):
     inference_refs: list[str] = Field(min_length=1, max_length=8, description="inf_id values")
     funding_for: list[str] = Field(
         default_factory=list,
-        description="only on TRIM/SELL_ALL done to pay for buys: tickers of those BUY/ADD items",
+        max_length=5,  # the D-Plan schema allows at most 5
+        description="only on TRIM/SELL_ALL done to pay for buys: tickers of those BUY/ADD items "
+        "(at most 5)",
     )
 
 
@@ -155,37 +157,55 @@ def _budget_feedback(
 # --- Conversion and checks ---------------------------------------------------------------------
 
 
-def to_decisions(answer: DecisionAnswer) -> tuple[list[Decision], list[NoTradeDecision]]:
+def _errors(error: ValidationError) -> str:
+    return "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in error.errors())
+
+
+def to_decisions(
+    answer: DecisionAnswer,
+) -> tuple[list[Decision], list[NoTradeDecision], list[str]]:
     """Assign D1, D2, ... in answer order and map funding_for tickers to those ids.
 
-    Raises ValueError (including pydantic's ValidationError) with a message for the model.
+    Converts what it can and returns the problems with the rest, so that the other checks still
+    run and the model hears about every problem at once: a repeated stock keeps its first item,
+    unknown funding_for tickers are dropped, and an item that is still invalid is left out.
     """
-    ids = {}
-    for n, item in enumerate(answer.decisions, start=1):
-        if item.ticker in ids:
-            raise ValueError(f"{item.ticker} has more than one decision; give one per stock")
-        ids[item.ticker] = f"D{n}"
-    decisions = []
+    problems: list[str] = []
+    ids: dict[str, str] = {}
+    items = []
     for item in answer.decisions:
+        if item.ticker in ids:
+            problems.append(f"{item.ticker} has more than one decision; give one per stock")
+            continue
+        ids[item.ticker] = f"D{len(ids) + 1}"
+        items.append(item)
+    decisions = []
+    for item in items:
         unknown = [t for t in item.funding_for if t not in ids]
         if unknown:
-            raise ValueError(
+            problems.append(
                 f"{item.ticker} funding_for names {unknown}, which have no BUY/ADD decision"
             )
-        decisions.append(
-            Decision(
-                decision_id=ids[item.ticker],
-                ticker=item.ticker,
-                action=item.action,
-                target_weight=item.target_weight,
-                inference_refs=item.inference_refs,
-                funding_for=[ids[t] for t in item.funding_for] or None,
+        try:
+            decisions.append(
+                Decision(
+                    decision_id=ids[item.ticker],
+                    ticker=item.ticker,
+                    action=item.action,
+                    target_weight=item.target_weight,
+                    inference_refs=item.inference_refs,
+                    funding_for=[ids[t] for t in item.funding_for if t in ids] or None,
+                )
             )
-        )
-    no_trade = [
-        NoTradeDecision(ticker=n.ticker, reason_refs=n.reason_refs) for n in answer.no_trade
-    ]
-    return decisions, no_trade
+        except ValidationError as e:
+            problems.append(f"decision for {item.ticker} is invalid: {_errors(e)}")
+    no_trade = []
+    for n in answer.no_trade:
+        try:
+            no_trade.append(NoTradeDecision(ticker=n.ticker, reason_refs=n.reason_refs))
+        except ValidationError as e:
+            problems.append(f"no_trade for {n.ticker} is invalid: {_errors(e)}")
+    return decisions, no_trade, problems
 
 
 def _id_legend(decisions: Sequence[Decision]) -> str:
@@ -218,10 +238,7 @@ def evaluate(
     drift_days: Mapping[str, int] | None = None,
 ) -> tuple[list[str], ConstraintResult | None]:
     """Problems with the answer (empty when it passes) and the constraint result, if it ran."""
-    try:
-        decisions, no_trade = to_decisions(answer)
-    except (ValueError, ValidationError) as e:
-        return [str(e)], None
+    decisions, no_trade, conversion = to_decisions(answer)
 
     unpriced = sorted({d.ticker for d in decisions} - set(context.prev_close))
     if unpriced:
@@ -238,7 +255,7 @@ def evaluate(
         limits=limits,
         drift_days=drift_days,
     )
-    problems = _citation_problems(decisions, no_trade, analysis.inference_tickers)
+    problems = conversion + _citation_problems(decisions, no_trade, analysis.inference_tickers)
     problems += [f"[{f.rule_id}] {f.message}" for f in result.report.blocking()]
     if result.simulation and FLOW_RULES & {f.rule_id for f in result.report.blocking()}:
         problems.append(

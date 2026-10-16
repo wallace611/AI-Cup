@@ -11,6 +11,10 @@
 
 不合格就把違規清單（附上 ID 對照，例如 `D1 = TRIM 1101`）交回 LLM 重寫，**最多重試 3 次**。還是不合格就丟出 `AnswerRejectedError`。
 
+- **一次回報所有問題：** 回答裡有格式問題（例如 `funding_for` 指到不存在的買進、同一檔寫兩次）時，能轉換的部分照樣跑完所有檢查，格式問題和現金、檔數等問題一起交回。
+- **`funding_for` 最多 5 檔：** 寫在回答格式裡（schema 的上限），模型寫不出更多。
+- **有開思考：** `config/settings.yaml` 的 `llm.thinking_budget.decision`（預設 4096），讓模型先算好權重加總再作答。
+
 ## 怎麼用
 
 範例：`python scripts/demo_decision.py`（加 `--live` 改呼叫真實模型）

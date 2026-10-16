@@ -30,9 +30,11 @@ class GeminiClient:
         max_attempts: int = 3,
         backoff_seconds: float = 5.0,
         sleep: Callable[[float], None] = time.sleep,
+        thinking_budget: dict[str, int] | None = None,
     ) -> None:
         self.model = model
         self._client = client
+        self._thinking_budget = thinking_budget or {}
         self._max_attempts = max_attempts
         self._backoff_seconds = backoff_seconds
         self._sleep = sleep
@@ -44,14 +46,20 @@ class GeminiClient:
                 "llm.model is not set in config/settings.yaml; "
                 "run `python -m dplan.llm --list-models` to see the options"
             )
-        return cls(settings.model, make_genai_client(settings))
+        return cls(
+            settings.model, make_genai_client(settings), thinking_budget=settings.thinking_budget
+        )
 
-    def generate_structured(self, prompt: str, schema: type[T]) -> LLMResult[T]:
+    def generate_structured(
+        self, prompt: str, schema: type[T], *, stage: str | None = None
+    ) -> LLMResult[T]:
+        budget = self._thinking_budget.get(stage) if stage else None
         config = types.GenerateContentConfig(
             temperature=0,
             seed=0,
             response_mime_type="application/json",
             response_json_schema=schema.model_json_schema(),
+            thinking_config=types.ThinkingConfig(thinking_budget=budget) if budget else None,
         )
         response = self._call(prompt, config)
 

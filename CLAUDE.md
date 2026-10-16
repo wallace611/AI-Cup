@@ -311,6 +311,8 @@ class LLMClient(Protocol):
 - Providers live in `src/dplan/llm/`. The active provider and model are set in `settings.yaml`.
 - Default: Gemini on Vertex AI. Keep a second provider implemented for emergencies.
 - Temperature 0 for every call. Record input/output tokens for `agent_metadata`.
+- No thinking by default. A stage that must do arithmetic gets a thinking budget in
+  `settings.yaml` (`llm.thinking_budget`, currently `decision: 4096`); calls pass `stage=`.
 - Prompts live in `prompts/` as files, never as inline strings. Changing a prompt, a model, or a
   decision parameter is a code change and must produce a new commit (new `code_version`).
 
