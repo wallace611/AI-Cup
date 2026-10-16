@@ -39,6 +39,10 @@ from dplan.models import (
 from dplan.models.dplan import ExposureIntent, InfId, Regime, Stance, Ticker
 from dplan.prompts import render_prompt
 
+# Schema limits on the assembled D-Plan (D-Plan.schema_v4.2.json).
+MAX_INFERENCES = 60
+MAX_OBSERVATIONS = 100
+
 # --- What the model is asked to return ---------------------------------------------------------
 
 
@@ -129,10 +133,20 @@ def check_inferences(
     observations: Sequence[Observation],
     context: PortfolioContext,
     universe: Universe,
+    basis_refs: Sequence[str] = (),
 ) -> list[str]:
     problems = []
     if not answer.inferences:
         problems.append("no inferences were given")
+    if len(answer.inferences) > MAX_INFERENCES:
+        problems.append(
+            f"{len(answer.inferences)} inferences; at most {MAX_INFERENCES}: merge related ones"
+        )
+    cited = set(basis_refs) | {ref for item in answer.inferences for ref in item.premise_refs}
+    if len(cited) > MAX_OBSERVATIONS:
+        problems.append(
+            f"{len(cited)} observations cited in total; at most {MAX_OBSERVATIONS}: cite fewer"
+        )
     known = {o.obs_id for o in observations}
     for n, item in enumerate(answer.inferences, start=1):
         if missing := _unknown(item.premise_refs, known):
@@ -228,7 +242,7 @@ def infer_market(
             client,
             prompt,
             InferencesAnswer,
-            lambda a: check_inferences(a, observations, context, universe),
+            lambda a: check_inferences(a, observations, context, universe, market_view.basis_refs),
             stage="inferences",
         )
     except AnswerRejectedError as e:  # keep stage-1 rejections and calls in the evidence

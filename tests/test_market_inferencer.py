@@ -182,3 +182,9 @@ def test_stage_two_failure_keeps_stage_one_evidence() -> None:
         run(FakeLLMClient([bad_view, VIEW, partial, partial]))
     assert [r.stage for r in caught.value.rejected] == ["market_view", "inferences", "inferences"]
     assert len(caught.value.calls) == 4
+
+
+def test_schema_limits_on_inferences_are_checked() -> None:
+    many = InferencesAnswer(inferences=[INFERENCES.inferences[1]] * 61)
+    with pytest.raises(AnswerRejectedError, match="61 inferences; at most 60"):
+        run(FakeLLMClient([VIEW, many, many]))

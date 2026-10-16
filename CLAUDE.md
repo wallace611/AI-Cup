@@ -354,6 +354,7 @@ python -m dplan.llm --ping                # one structured call with the configu
 python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (nothing is submitted)
 python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
 python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from a stage
+python scripts/dry_run.py                 # two real-data days + edge cases, in runs/dryrun/
 ```
 
 ---
