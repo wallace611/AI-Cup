@@ -15,6 +15,8 @@
 
 ## 怎麼用
 
+範例：`python scripts/demo_validator.py`
+
 命令列：
 
 ```powershell

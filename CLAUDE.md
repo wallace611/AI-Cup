@@ -11,6 +11,8 @@ Build an autonomous AI agent that, every Taiwan trading day, produces one D-Plan
 (the daily decision report and order sheet) for the AI CUP 2026 E.SUN competition.
 
 - Preliminary round: 2026-10-26 to 2026-11-27 (24 trading days, must submit on at least 22).
+  10/26 is a market holiday (光復節 observed), so the first trading day is 10/27, priced at the
+  10/23 closes. Trading days come from `data/trading_holidays.json` (TWSE holiday schedule).
 - Submission window: 19:30 on T-1 to 08:55 on T (server time). Max 25 submissions per day;
   the last valid submission of the day counts.
 - Initial capital: NTD 1,000,000,000 (virtual).
@@ -66,8 +68,10 @@ easy to audit during the code review after the preliminary round.
 ## 4. Pipeline
 
 ```
-DailyUpdate ──> SystemStatus.json
-                      │
+DailyUpdate ──> SystemStatus.json (PortfolioState: holdings + cash after T-1)
+                      │  + T-1 closes from TWSE / TPEx (data/market/<T-1>.json)
+                      ▼
+context [code]                  -> runs/<date>/portfolio_context.json
 SourceModule (owned by teammate, out of scope here)
       │  runs/<date>/sources.json
       ▼
@@ -107,6 +111,8 @@ Rules for the pipeline:
 ├── data/
 │   ├── universe.json           # 150 tickers with market (twse/tpex) and sector
 │   ├── active_etfs/            # top-15 holdings of each active ETF, for Active Share
+│   ├── market/                 # cached daily quotes of the universe, one file per market date
+│   ├── trading_holidays.json   # market-closed dates (TWSE holiday schedule)
 │   └── ledger/                 # daily SystemStatus snapshots
 ├── docs/
 │   ├── rules/                  # organizer documents (source of truth, never edit)
@@ -117,6 +123,8 @@ Rules for the pipeline:
 │   ├── core/                   # shared deterministic logic: proposal (TradeProposal), report,
 │   │                           #   limits, simulate, decision_rules, rules, active_share
 │   ├── llm/                    # LLMClient interface + providers
+│   ├── market_data.py          # trading calendar + T-1 quotes (close, volume, value) per stock
+│   ├── context.py              # PortfolioState + T-1 closes -> PortfolioContext
 │   ├── observation.py
 │   ├── market_inferencer.py
 │   ├── decision.py
@@ -294,6 +302,13 @@ example), indexed by `docs/components/README.md`. Keep them in sync with the cod
   page it belongs to, and link it from the README.
 - Keep each page short enough to read in a minute. Details belong in docstrings; the page only
   says where to look.
+
+### Demos (`scripts/demo_<component>.py`)
+
+Every new feature gets a demo script. A demo shows **how to call the component from code**,
+not what its output looks like: a short top-to-bottom script of numbered steps, each a comment
+plus the one or two calls a caller would write, with a `print` only where it helps. No helper
+functions, formatting tables, argparse or exhaustive error tours; that belongs in the tests.
 
 ---
 

@@ -20,6 +20,8 @@ ConstraintChecker 執行時還沒有完整的 D-Plan，所以規則吃的是較�
 
 ## 怎麼用
 
+範例：`python scripts/demo_simulation.py`
+
 ```python
 from dplan.core.simulate import simulate
 

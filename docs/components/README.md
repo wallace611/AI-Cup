@@ -6,6 +6,7 @@
 |---|---|---|
 | [data.md](data.md) | 資料與設定檔 | 150 檔股票池、主動型 ETF 清單、我們的 ETF 策略 |
 | [models.md](models.md) | `dplan.models` | 所有模組之間傳遞資料用的格式（D-Plan、持股狀態、股票池） |
+| [market_data.md](market_data.md) | `dplan.market_data`、`dplan.context` | 交易日曆、抓前一日收盤價，組出當天的持股狀態 |
 | [simulation.md](simulation.md) | `dplan.core` | 模擬「委託成交後組合長怎樣」，以及各種共用的檢查規則 |
 | [orders.md](orders.md) | `dplan.orders` | 用官方公式把決策換算成委託股數 |
 | [constraints.md](constraints.md) | `dplan.constraints` | LLM 做完決策後的檢查，不合格就把原因交回去重寫 |
@@ -17,7 +18,7 @@
 
 ```
 SourceModule（隊友） ──► sources.json
-Ledger ──────────────► 持股、現金、收盤價（PortfolioContext）
+Ledger + 交易所收盤價 ► 持股、現金、收盤價（PortfolioContext）
         │
         ▼
 Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（尚未實作）
@@ -29,13 +30,14 @@ Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（尚�
                        組裝 D-Plan → Validator → 人工上傳   ← [code] 負責計算與把關
 ```
 
-目前完成：models、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm（介面與 Gemini 連線）。
+目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm（介面與 Gemini 連線）。
 
-## 快速體驗
+## 範例程式
+
+每個組件在 `scripts/` 都有一支簡短的 `demo_<組件>.py`，示範在程式裡怎麼呼叫它：
 
 ```powershell
 conda activate ai-cup
-python scripts/demo_models.py
+python scripts/demo_context.py       # 換成 models、orders、simulation、constraints、
+                                     #   assembler、fallback、validator、llm
 ```
-
-這支腳本會把一個交易日的流程從頭跑到尾，示範 ConstraintChecker 會退回什麼樣的決策，以及 Validator 會抓到哪些錯誤。

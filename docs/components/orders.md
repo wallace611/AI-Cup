@@ -11,6 +11,8 @@
 
 ## 怎麼用
 
+範例：`python scripts/demo_orders.py`
+
 ```python
 from dplan.orders import generate_orders, target_shares
 

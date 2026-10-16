@@ -13,6 +13,8 @@
 
 ## 怎麼用
 
+範例：`python scripts/demo_models.py`
+
 ```python
 from dplan.models import load_dplan, write_dplan, dump_dplan
 

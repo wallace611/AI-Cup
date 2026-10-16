@@ -1,0 +1,215 @@
+"""Daily quotes for the universe from TWSE and TPEx after-hours data, plus the trading calendar.
+
+Deterministic [code]: no LLM. Quotes are cached per market date under data/market/ so that a
+re-run uses exactly the prices of the first run (and so that past runs can be audited).
+
+The organizer fills every order at the day's average price (rules §六(五)), which is
+`value / volume` from the same data; `Quote.avg_price` gives it for the ledger.
+"""
+
+import json
+from collections.abc import Iterable
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx
+from pydantic import BaseModel, ConfigDict, Field
+
+from dplan.models import Stock, Universe
+from dplan.models.dplan import Ticker
+from dplan.paths import HOLIDAYS_PATH, MARKET_DIR
+
+TWSE_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX"
+TPEX_URL = "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes"
+TAIPEI = ZoneInfo("Asia/Taipei")
+
+_NO_TRADE = {"", "--", "---", "----"}
+
+
+class MarketDataError(Exception):
+    """Quotes for a date are missing or inconsistent (holiday, not yet published, bad data)."""
+
+
+# --- Trading calendar --------------------------------------------------------------------------
+
+
+def load_holidays(path: Path = HOLIDAYS_PATH) -> frozenset[date]:
+    with path.open(encoding="utf-8") as f:
+        return frozenset(date.fromisoformat(d) for d in json.load(f)["closed"])
+
+
+def is_trading_day(day: date, holidays: frozenset[date] | None = None) -> bool:
+    holidays = load_holidays() if holidays is None else holidays
+    return day.weekday() < 5 and day not in holidays
+
+
+def previous_trading_day(day: date, holidays: frozenset[date] | None = None) -> date:
+    """The last trading day strictly before `day` (whose close the plan for `day` uses)."""
+    holidays = load_holidays() if holidays is None else holidays
+    prev = day - timedelta(days=1)
+    while not is_trading_day(prev, holidays):
+        prev -= timedelta(days=1)
+    return prev
+
+
+# --- Quotes ------------------------------------------------------------------------------------
+
+
+class Quote(BaseModel):
+    """One stock's trading on one day. Only stocks that traded have a Quote."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    close: float = Field(gt=0)
+    volume: int = Field(gt=0)  # shares traded
+    value: int = Field(gt=0)  # NTD traded
+
+    @property
+    def avg_price(self) -> float:
+        """The organizer's fill price: the day's volume-weighted average price."""
+        return self.value / self.volume
+
+
+class DailyQuotes(BaseModel):
+    """Quotes of every universe stock for one market date."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    date: date
+    fetched_at: datetime
+    urls: list[str]
+    quotes: dict[Ticker, Quote]
+    no_trade: list[Ticker] = Field(default_factory=list)  # in the universe, no trades that day
+
+    def closes(self) -> dict[str, float]:
+        return {t: q.close for t, q in self.quotes.items()}
+
+
+def _number(text: str) -> float | None:
+    cleaned = text.strip().replace(",", "")
+    return None if cleaned in _NO_TRADE else float(cleaned)
+
+
+def _rows(
+    raw: dict[str, Any], market: str, *, code: str, close: str, volume: str, value: str
+) -> dict[str, Quote | None]:
+    """Rows of every stock table in the response (TPEx splits off 管理股票 into its own table)."""
+    rows: dict[str, Quote | None] = {}
+    for table in raw.get("tables", []):
+        fields: list[str] = table.get("fields") or []
+        if fields[:1] != [code]:
+            continue
+        i_close, i_volume, i_value = (fields.index(f) for f in (close, volume, value))
+        for row in table.get("data", []):
+            price, shares, amount = (_number(row[i]) for i in (i_close, i_volume, i_value))
+            traded = price is not None and shares and amount
+            rows[row[0].strip()] = (
+                Quote(close=price, volume=int(shares), value=int(amount)) if traded else None
+            )
+    if not rows:
+        raise MarketDataError(f"{market}: no stock quotes (holiday or not yet published?)")
+    return rows
+
+
+def parse_twse(raw: dict[str, Any], day: date) -> dict[str, Quote | None]:
+    """TWSE MI_INDEX (type=ALLBUT0999) -> {ticker: Quote, or None if it did not trade}."""
+    if raw.get("stat") != "OK":
+        raise MarketDataError(f"TWSE has no data for {day}: {raw.get('stat')}")
+    if raw.get("date") != day.strftime("%Y%m%d"):
+        raise MarketDataError(f"TWSE returned data for {raw.get('date')}, asked for {day}")
+    return _rows(raw, "TWSE", code="證券代號", close="收盤價", volume="成交股數", value="成交金額")
+
+
+def parse_tpex(raw: dict[str, Any], day: date) -> dict[str, Quote | None]:
+    """TPEx dailyQuotes -> {ticker: Quote, or None if it did not trade}."""
+    if str(raw.get("stat", "")).lower() != "ok":
+        raise MarketDataError(f"TPEx has no data for {day}: {raw.get('stat')}")
+    if raw.get("date") != day.strftime("%Y%m%d"):
+        raise MarketDataError(f"TPEx returned data for {raw.get('date')}, asked for {day}")
+    return _rows(raw, "TPEx", code="代號", close="收盤", volume="成交股數", value="成交金額(元)")
+
+
+def collect_quotes(
+    stocks: Iterable[Stock],
+    twse: dict[str, Quote | None],
+    tpex: dict[str, Quote | None],
+    *,
+    day: date,
+    fetched_at: datetime,
+    urls: list[str],
+) -> DailyQuotes:
+    """Pick the universe out of both markets. A stock absent from its market's table is an error."""
+    quotes: dict[str, Quote] = {}
+    no_trade: list[str] = []
+    absent: list[str] = []
+    for stock in stocks:
+        rows = twse if stock.market == "twse" else tpex
+        if stock.ticker not in rows:
+            absent.append(f"{stock.ticker} ({stock.market})")
+        elif (quote := rows[stock.ticker]) is None:
+            no_trade.append(stock.ticker)
+        else:
+            quotes[stock.ticker] = quote
+    if absent:
+        raise MarketDataError(f"{day}: not in the exchange data at all: {', '.join(absent)}")
+    return DailyQuotes(
+        date=day, fetched_at=fetched_at, urls=urls, quotes=quotes, no_trade=sorted(no_trade)
+    )
+
+
+def fetch_daily_quotes(
+    day: date, universe: Universe, client: httpx.Client | None = None
+) -> DailyQuotes:
+    """Download both markets for `day`. One attempt each: on failure, a human re-runs."""
+    params = {
+        TWSE_URL: {"date": day.strftime("%Y%m%d"), "type": "ALLBUT0999", "response": "json"},
+        TPEX_URL: {"date": day.strftime("%Y/%m/%d"), "response": "json"},
+    }
+    http = client or httpx.Client(
+        timeout=30, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0"}
+    )
+    raw: dict[str, dict[str, Any]] = {}
+    urls: list[str] = []
+    try:
+        for url, query in params.items():
+            response = http.get(url, params=query)
+            response.raise_for_status()
+            raw[url] = response.json()
+            urls.append(str(response.url))
+    except (httpx.HTTPError, ValueError) as e:
+        raise MarketDataError(f"download failed: {e}") from e
+    finally:
+        if client is None:
+            http.close()
+    return collect_quotes(
+        universe.stocks,
+        parse_twse(raw[TWSE_URL], day),
+        parse_tpex(raw[TPEX_URL], day),
+        day=day,
+        fetched_at=datetime.now(TAIPEI).replace(microsecond=0),
+        urls=urls,
+    )
+
+
+def quotes_path(day: date, market_dir: Path = MARKET_DIR) -> Path:
+    return market_dir / f"{day.isoformat()}.json"
+
+
+def get_daily_quotes(
+    day: date,
+    universe: Universe,
+    *,
+    refresh: bool = False,
+    market_dir: Path = MARKET_DIR,
+    client: httpx.Client | None = None,
+) -> DailyQuotes:
+    """Cached quotes for `day`; downloads (and caches) them on the first call or with refresh."""
+    path = quotes_path(day, market_dir)
+    if path.exists() and not refresh:
+        return DailyQuotes.model_validate_json(path.read_text(encoding="utf-8"))
+    quotes = fetch_daily_quotes(day, universe, client)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(quotes.model_dump_json(indent=2), encoding="utf-8")
+    return quotes

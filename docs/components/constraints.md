@@ -12,6 +12,8 @@ LLM 做完決策之後、組裝 D-Plan 之前的檢查。它會做三件事：
 
 ## 怎麼用
 
+範例：`python scripts/demo_constraints.py`
+
 ```python
 from dplan.constraints import check_constraints
 
@@ -47,7 +49,7 @@ LLM 原本決定把 2449 買到 12%：
 | 限制值 | 內部緩衝（9%、21–29 檔、現金 2–22%） | 官方上限 |
 | 手續費 | 有算 | 不算（和主辦方的估算方式一致） |
 | 委託股數 | 由它自己產生 | 獨立重算核對 |
-| 不合格時 | 交回 LLM 重試 | 改交 fallback |
+| 不合格時 | 交回 LLM 重試 | 查原因、修正後重跑 |
 
 ## 注意
 
