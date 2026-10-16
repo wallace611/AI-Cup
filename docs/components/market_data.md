@@ -35,7 +35,7 @@ python -m dplan.context --date 2026-10-15 --initial                  # 賽前試
 ## 市場資料（`market_data`）
 
 - **交易日曆：** `data/trading_holidays.json`。**10/26 是光復節補假，第一個交易日是 10/27，用 10/23 的收盤價。**
-- **行情：** 證交所 `MI_INDEX` 和櫃買中心 `dailyQuotes`，150 檔的收盤價、成交股數、成交金額。抓過的存在 `data/market/<日期>.json`，重跑都讀這份；`--refresh` 重抓。
+- **行情：** 證交所 `MI_INDEX` 和櫃買中心 `dailyQuotes`，150 檔的收盤價、成交股數、成交金額。抓過的存在 `data/market/<日期>.json`，重跑都讀這份；`--refresh` 重抓。連線中斷、逾時、伺服器 5xx 錯誤或資料只傳一半時，**自動重試最多 3 次**（間隔 3、6 秒）；404 這類錯誤和「休市、還沒公布」不重試。
 - **當天沒成交的股票**列在 `no_trade`，沒有收盤價，也不能買。
 - **股票池裡的股票整列不在交易所資料裡**（還沒用這個代號掛牌、下市、轉上市櫃）：**預設直接報錯**，比賽時一律如此，因為這通常代表資料或股票池出了問題。例如 3718 中光電投控 9 月才用這個代號掛牌，之前是 5371 中光電。
   - **只有試跑過去日期時**可以傳 `allow_unlisted=True`（`get_daily_quotes`、`prepare_context`、`run_pipeline` 都有這個參數）：這些股票會列在 `unlisted`、當成沒有行情（不能買），並發出 `UserWarning`。`scripts/dry_run.py` 就是這樣用的；正式的 `python -m dplan.pipeline` 不會傳這個參數。

@@ -262,8 +262,8 @@ def main() -> int:
         except LLMError as e:
             print(f"the model could not produce a valid plan: {e}")
             break
-        except MarketDataError as e:  # e.g. the trade date's prices are not published yet
-            print(f"cannot settle {day} yet: {e}")
+        except MarketDataError as e:  # prices not published yet, or downloads kept failing
+            print(f"{day}: market data problem: {e}")
             break
         results.append(settled)
         print(f"  settled: NAV {settled.nav:,.0f}, cash {settled.cash / settled.nav:.2%}, "

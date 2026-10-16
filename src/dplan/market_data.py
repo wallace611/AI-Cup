@@ -13,8 +13,9 @@ warning is issued. 3718 中光電投控, for example, only trades under that cod
 """
 
 import json
+import time
 import warnings
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,9 @@ from dplan.paths import HOLIDAYS_PATH, MARKET_DIR
 TWSE_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX"
 TPEX_URL = "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes"
 TAIPEI = ZoneInfo("Asia/Taipei")
+
+DOWNLOAD_ATTEMPTS = 3
+RETRY_WAIT_SECONDS = 3.0  # waits 3 s, then 6 s
 
 _NO_TRADE = {"", "--", "---", "----"}
 
@@ -174,14 +178,42 @@ def collect_quotes(
     )
 
 
+def _get_json(
+    http: httpx.Client,
+    url: str,
+    query: dict[str, str],
+    sleep: Callable[[float], None],
+) -> tuple[dict[str, Any], str]:
+    """GET a JSON page, retrying transient failures: a dropped connection, a timeout, a 5xx
+    answer or a truncated body. A 4xx answer is not retried: asking again will not change it."""
+    for attempt in range(1, DOWNLOAD_ATTEMPTS + 1):
+        try:
+            response = http.get(url, params=query)
+            response.raise_for_status()
+            return response.json(), str(response.url)
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code < 500:
+                raise MarketDataError(f"download failed: {e}") from e
+            error: Exception = e
+        except (httpx.HTTPError, ValueError) as e:
+            error = e
+        if attempt == DOWNLOAD_ATTEMPTS:
+            raise MarketDataError(
+                f"download failed after {DOWNLOAD_ATTEMPTS} attempts: {error}"
+            ) from error
+        sleep(RETRY_WAIT_SECONDS * attempt)
+    raise AssertionError("unreachable")
+
+
 def fetch_daily_quotes(
     day: date,
     universe: Universe,
     client: httpx.Client | None = None,
     *,
     allow_unlisted: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> DailyQuotes:
-    """Download both markets for `day`. One attempt each: on failure, a human re-runs."""
+    """Download both markets for `day`, retrying transient failures (see _get_json)."""
     params = {
         TWSE_URL: {"date": day.strftime("%Y%m%d"), "type": "ALLBUT0999", "response": "json"},
         TPEX_URL: {"date": day.strftime("%Y/%m/%d"), "response": "json"},
@@ -193,12 +225,8 @@ def fetch_daily_quotes(
     urls: list[str] = []
     try:
         for url, query in params.items():
-            response = http.get(url, params=query)
-            response.raise_for_status()
-            raw[url] = response.json()
-            urls.append(str(response.url))
-    except (httpx.HTTPError, ValueError) as e:
-        raise MarketDataError(f"download failed: {e}") from e
+            raw[url], fetched_url = _get_json(http, url, query, sleep)
+            urls.append(fetched_url)
     finally:
         if client is None:
             http.close()

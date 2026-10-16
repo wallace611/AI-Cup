@@ -235,6 +235,7 @@ sources 和 observations 由行情自動產生，結果寫在 `runs/dryrun/`。�
 |---|---|
 | `error: ... not settled yet` | DataPack 還沒結算，晚點重新下載 |
 | `TWSE has no data ...` | 收盤行情還沒公布，或那天不是交易日 |
+| `download failed after 3 attempts` | 交易所連線一直失敗（已自動重試 3 次）。過幾分鐘再重跑 |
 | `missing ...observations.json` | 輸入檔沒放好 |
 | `answer rejected after N attempt(s)` | 模型多次答不出合格答案。原因看 `*_rejected.json`；修正輸入或程式後，用 `--from-stage analysis` 或 `decision` 重跑 |
 | LLM 呼叫失敗（網路、額度） | 直接重跑同一個指令，可以加 `--from-stage` 跳過已完成的步驟 |

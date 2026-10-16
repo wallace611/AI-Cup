@@ -27,7 +27,8 @@ $observations
 - net_exposure_intent: checked against today's orders, priced at the previous close.
   increase = buy amount > sell amount; hold = |buy - sell| <= 2% of NAV (swaps that keep total
   exposure); reduce = sell amount > buy amount.
-- cash_pct_min, cash_pct_max: where cash (fraction of NAV) must be after today's orders.
+- cash_pct_min, cash_pct_max: where cash (fraction of NAV) must be after today's orders,
+  each written with at most 4 decimal places (0.05, not 0.0500000).
   Both between $cash_floor and $cash_ceiling, min <= max. Cash is $cash_now today, so the range
   must be reachable: increase -> mostly below today's cash; reduce -> above it; hold -> around it.
 - counter_evidence: the strongest signal against your view, in Traditional Chinese, or null.

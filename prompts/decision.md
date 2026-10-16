@@ -25,7 +25,8 @@ $inferences
 - decisions: one item per stock you trade.
   - action: BUY = open a new position (not held now); ADD = raise a holding; TRIM = cut a
     holding but keep some; SELL_ALL = sell the whole holding (target_weight 0).
-  - target_weight: the weight of the stock after the trade, as a fraction of NAV (0.05 = 5%).
+  - target_weight: the weight of the stock after the trade, as a fraction of NAV (0.05 = 5%),
+    written with at most 4 decimal places (0.045, not 0.04500000).
     Shares are computed later by the official formula; never think in shares.
   - inference_refs: inf_id values whose "about" list contains this stock.
   - funding_for: only for a TRIM/SELL_ALL whose purpose is to pay for buys: the tickers of those

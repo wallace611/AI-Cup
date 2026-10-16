@@ -14,6 +14,7 @@ from dplan.market_data import (
     TWSE_URL,
     MarketDataError,
     collect_quotes,
+    fetch_daily_quotes,
     get_daily_quotes,
     is_trading_day,
     parse_tpex,
@@ -199,3 +200,54 @@ def test_cached_day_with_unlisted_stocks_warns_or_fails(
         get_daily_quotes(DAY, universe, market_dir=tmp_path, client=client, allow_unlisted=True)
     with pytest.raises(MarketDataError, match="2454"):  # the cache does not hide it later
         get_daily_quotes(DAY, universe, market_dir=tmp_path, client=client)
+
+
+# --- Retrying downloads ------------------------------------------------------------------------
+
+
+def flaky_exchange(
+    twse: dict[str, Any], tpex: dict[str, Any], failures: list[Exception | int]
+) -> tuple[httpx.Client, list[str]]:
+    """Serves the fixtures, but first answers with each queued failure (an exception to raise or
+    an HTTP status code)."""
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(str(request.url))
+        if failures:
+            failure = failures.pop(0)
+            if isinstance(failure, Exception):
+                raise failure
+            return httpx.Response(failure)
+        url = str(request.url.copy_with(query=None))
+        return httpx.Response(200, json=twse if url == TWSE_URL else tpex)
+
+    return httpx.Client(transport=httpx.MockTransport(handler)), calls
+
+
+def test_transient_failures_are_retried(twse: dict[str, Any], tpex: dict[str, Any]) -> None:
+    dropped = httpx.RemoteProtocolError("peer closed connection without sending complete body")
+    client, calls = flaky_exchange(twse, tpex, [dropped, 503])
+    waits: list[float] = []
+    universe = load_universe().model_copy(update={"stocks": stocks()})
+    quotes = fetch_daily_quotes(DAY, universe, client, sleep=waits.append)
+    assert set(quotes.quotes) == TICKERS
+    assert len(calls) == 4  # TWSE: dropped, 503, ok; then TPEx: ok
+    assert waits == [3.0, 6.0]  # longer each time
+
+
+def test_gives_up_after_the_last_attempt(twse: dict[str, Any], tpex: dict[str, Any]) -> None:
+    dropped = httpx.RemoteProtocolError("peer closed connection")
+    client, calls = flaky_exchange(twse, tpex, [dropped] * 3)
+    universe = load_universe().model_copy(update={"stocks": stocks()})
+    with pytest.raises(MarketDataError, match="after 3 attempts"):
+        fetch_daily_quotes(DAY, universe, client, sleep=lambda _: None)
+    assert len(calls) == 3
+
+
+def test_client_errors_are_not_retried(twse: dict[str, Any], tpex: dict[str, Any]) -> None:
+    client, calls = flaky_exchange(twse, tpex, [404])
+    universe = load_universe().model_copy(update={"stocks": stocks()})
+    with pytest.raises(MarketDataError, match="404"):
+        fetch_daily_quotes(DAY, universe, client, sleep=lambda _: None)
+    assert len(calls) == 1
