@@ -131,9 +131,17 @@ def load_benchmarks(directory: Path = BENCHMARKS_DIR) -> list[EtfHoldings]:
 
 
 def run_context(
-    day: date, datapack: Path | None, team_id: str, universe: Universe, out_dir: Path, log: Any
+    day: date,
+    datapack: Path | None,
+    team_id: str,
+    universe: Universe,
+    out_dir: Path,
+    log: Any,
+    allow_unlisted: bool = False,
 ) -> PortfolioContext:
-    context, notes = prepare_context(day, datapack=datapack, team_id=team_id, universe=universe)
+    context, notes = prepare_context(
+        day, datapack=datapack, team_id=team_id, universe=universe, allow_unlisted=allow_unlisted
+    )
     if datapack is not None:  # keep the exact input of the run as evidence
         shutil.copyfile(datapack, out_dir / "datapack.json")
     (out_dir / CONTEXT_FILENAME).write_text(
@@ -243,8 +251,14 @@ def run_pipeline(
     datapack: Path | None = None,
     runs_dir: Path = RUNS_DIR,
     log: Any = print,
+    allow_unlisted: bool = False,
 ) -> ValidationReport:
-    """Run the stages from `from_stage` on, then validate. Errors propagate to the caller."""
+    """Run the stages from `from_stage` on, then validate. Errors propagate to the caller.
+
+    `allow_unlisted` is for dry runs of past dates only: universe stocks missing from the
+    exchange data are skipped with a warning instead of stopping the run (dplan.market_data).
+    The competition CLI never sets it.
+    """
     if from_stage not in STAGES:
         raise PipelineError(f"unknown stage {from_stage!r}; choose from {STAGES}")
     todo = STAGES[STAGES.index(from_stage) :]
@@ -253,7 +267,7 @@ def run_pipeline(
     universe = load_universe()
 
     if "context" in todo:
-        context = run_context(day, datapack, team_id, universe, out_dir, log)
+        context = run_context(day, datapack, team_id, universe, out_dir, log, allow_unlisted)
         _, failed = download_holdings(etf_codes(), BENCHMARKS_DIR)
         for code, error in failed.items():
             log(f"[etf]      WARNING {code} holdings not updated, using older data: {error}")

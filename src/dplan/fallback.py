@@ -85,7 +85,7 @@ def build_fallback_plan(
         observations=[
             Observation(
                 obs_id="O1",
-                source_ref=[s["source_id"] for s in sources][:5],
+                source_ref=[s["source_id"] for s in sources][:10],  # schema: at most 10
                 topic="holdings_close",
                 statement=_close_statement(closes),
                 values={f"close_{t}": p for t, p in closes.items()},

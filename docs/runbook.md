@@ -112,6 +112,8 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 
 跑完兩天之後，還會測一輪 edge case，例如休市日、DataPack 未結算或日期錯誤、缺檔案、手改 D-Plan。sources 和 observations 由行情自動產生，結果寫在 `runs/dryrun/`。
 
+**試跑過去日期時會跳過還沒掛牌的股票：** `dry_run.py` 會傳 `allow_unlisted=True`。股票池裡那天還不在交易所資料裡的股票（例如 3718 中光電投控在 9 月前還是 5371），會當成沒有行情、不能買，並印出 `UserWarning`。正式執行 `python -m dplan.pipeline` 不會這樣做，遇到一律報錯。
+
 **試跑過去日期的限制：** 主動 ETF 持股只拿得到最新一期，所以 Active Share 用的是試跑當下的最新持股，不是那一天的持股，數字僅供參考。
 
 **結束代碼：** `0` 代表通過，可以上傳；`2` 代表沒通過或中途出錯，要看畫面訊息和 `validation.txt`。

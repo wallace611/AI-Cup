@@ -19,7 +19,7 @@ from dplan.assembler import (
     clean_source,
     git_code_version,
 )
-from dplan.models import DPlan, dump_dplan, load_dplan, load_portfolio_context
+from dplan.models import SCHEMA_VERSION, DPlan, dump_dplan, load_dplan, load_portfolio_context
 from dplan.validator import validate
 
 FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-27.json"
@@ -75,18 +75,21 @@ def messy(raw_042: dict[str, Any]) -> dict[str, Any]:
 # --- Assembly ----------------------------------------------------------------------------------
 
 
+def expected_from(raw: dict[str, Any]) -> dict[str, Any]:
+    """The fixture as we would write it: no _NOTE, our schema version (the fixture is a 4.2 one)."""
+    return {k: v for k, v in raw.items() if k != "_NOTE"} | {"schema_version": SCHEMA_VERSION}
+
+
 def test_reassembling_team_042_reproduces_it(raw_042: dict[str, Any]) -> None:
     template = load_dplan(TEAM_042)
     plan = assemble_like(raw_042, template)
-    expected = {k: v for k, v in raw_042.items() if k != "_NOTE"}
-    assert dump_dplan(plan) == expected
+    assert dump_dplan(plan) == expected_from(raw_042)
 
 
 def test_renumbers_prunes_and_cleans(raw_042: dict[str, Any]) -> None:
     template = load_dplan(TEAM_042)
     plan = assemble_like(messy(raw_042), template)
-    expected = {k: v for k, v in raw_042.items() if k != "_NOTE"}
-    assert dump_dplan(plan) == expected
+    assert dump_dplan(plan) == expected_from(raw_042)
 
 
 def test_assembled_plan_passes_the_validator(raw_042: dict[str, Any]) -> None:

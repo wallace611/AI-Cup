@@ -39,7 +39,7 @@ from dplan.models import (
 from dplan.models.dplan import ExposureIntent, InfId, Regime, Stance, Ticker
 from dplan.prompts import render_prompt
 
-# Schema limits on the assembled D-Plan (D-Plan.schema_v4.2.json).
+# Schema limits on the assembled D-Plan (D-Plan.schema_v4.3.json).
 MAX_INFERENCES = 60
 MAX_OBSERVATIONS = 100
 MAX_PREMISES = 10  # premise_refs per inference

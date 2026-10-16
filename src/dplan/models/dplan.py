@@ -1,4 +1,4 @@
-"""Pydantic models mirroring docs/rules/D-Plan.schema_v4.2.json.
+"""Pydantic models mirroring docs/rules/D-Plan.schema_v4.3.json.
 
 These models enforce only what the JSON Schema enforces (structure, types, patterns, lengths).
 Semantic rules such as reference integrity, ID numbering or posture consistency belong to the
@@ -29,6 +29,8 @@ from pydantic import (
 )
 
 # --- Shared field types ------------------------------------------------------------------------
+
+SCHEMA_VERSION = "4.3"  # what we write; the schema accepts any 4.x
 
 TIMESTAMP_PATTERN = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?\+08:00$"
 DATE_PATTERN = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
@@ -117,7 +119,7 @@ class SchemaModel(BaseModel):
 
 class Observation(SchemaModel):
     obs_id: ObsId
-    source_ref: Annotated[list[SourceId], Field(min_length=1, max_length=5)]
+    source_ref: Annotated[list[SourceId], Field(min_length=1, max_length=10)]
     statement: Annotated[str, Field(min_length=5, max_length=500)]
     values: Annotated[dict[str, Number], Field(min_length=1)]
     topic: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{1,40}$")] | None = None
@@ -152,7 +154,7 @@ class Decision(SchemaModel):
     ticker: Ticker
     action: Action
     target_weight: Annotated[float, Field(ge=0, le=0.25)]
-    inference_refs: Annotated[list[InfId], Field(min_length=1, max_length=5)]
+    inference_refs: Annotated[list[InfId], Field(min_length=1, max_length=8)]
     risk_check: Annotated[str, Field(max_length=300)] | None = None
     funding_for: (
         Annotated[
@@ -188,7 +190,7 @@ class AgentMetadata(SchemaModel):
 
 
 class DPlan(SchemaModel):
-    schema_version: Literal["4.2"]
+    schema_version: Annotated[str, Field(pattern=r"^4\.\d+$")]
     doc_type: Literal["D-Plan"]
     team_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")]
     trade_date: DateStr
@@ -196,9 +198,9 @@ class DPlan(SchemaModel):
     observations: Annotated[list[Observation], Field(min_length=1, max_length=100)]
     market_view: MarketView
     inferences: Annotated[list[Inference], Field(min_length=1, max_length=60)]
-    decisions: Annotated[list[Decision], Field(max_length=30)]
+    decisions: Annotated[list[Decision], Field(max_length=60)]
     no_trade_decisions: Annotated[list[NoTradeDecision], Field(max_length=30)]
-    orders: Annotated[list[Order], Field(max_length=30)]
+    orders: Annotated[list[Order], Field(max_length=60)]
     agent_metadata: AgentMetadata
     # Informal note field used by the organizer's example files; never set it in our own plans.
     note: str | None = Field(default=None, alias="_NOTE")

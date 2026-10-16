@@ -118,7 +118,7 @@ def _delete(path: str) -> Mutation:
 REJECTED_MUTATIONS: dict[str, Mutation] = {
     "extra_top_level_field": _set("cash_ratio", 0.05),
     "extra_nested_field": _set("observations.0.raw", "raw text"),
-    "wrong_schema_version": _set("schema_version", "4.1"),
+    "wrong_schema_version": _set("schema_version", "5.0"),  # the schema accepts 4.x only
     "bad_team_id": _set("team_id", "TEAM 042"),
     "bad_trade_date": _set("trade_date", "2026/10/27"),
     "no_sources": _set("sources", []),
@@ -159,6 +159,10 @@ ACCEPTED_MUTATIONS: dict[str, Mutation] = {
     "zero_target_weight": _set("decisions.0.target_weight", 0),
     # Leading zeros pass the schema; the Validator's ID rules reject them, not the model.
     "leading_zero_id": _set("observations.0.obs_id", "O01"),
+    # Limits raised in schema v4.3.
+    "schema_version_4_3": _set("schema_version", "4.3"),
+    "eight_inference_refs": _set("decisions.0.inference_refs", ["I1"] * 8),
+    "ten_source_refs": _set("observations.0.source_ref", ["S1"] * 10),
 }
 
 # Sources come from a separate system and pass through the model untouched. Defects inside

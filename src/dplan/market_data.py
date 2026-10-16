@@ -5,9 +5,15 @@ re-run uses exactly the prices of the first run (and so that past runs can be au
 
 The organizer fills every order at the day's average price (rules §六(五)), which is
 `value / volume` from the same data; `Quote.avg_price` gives it for the ledger.
+
+A universe stock missing from its exchange's data altogether (not listed yet under that code,
+delisted, moved market) stops the run. Dry runs of past dates may pass `allow_unlisted=True`:
+such stocks are then listed in `DailyQuotes.unlisted`, get no quote (so cannot be bought) and a
+warning is issued. 3718 中光電投控, for example, only trades under that code from 2026-09.
 """
 
 import json
+import warnings
 from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -82,6 +88,7 @@ class DailyQuotes(BaseModel):
     urls: list[str]
     quotes: dict[Ticker, Quote]
     no_trade: list[Ticker] = Field(default_factory=list)  # in the universe, no trades that day
+    unlisted: list[Ticker] = Field(default_factory=list)  # absent from the data (allow_unlisted)
 
     def closes(self) -> dict[str, float]:
         return {t: q.close for t, q in self.quotes.items()}
@@ -139,28 +146,40 @@ def collect_quotes(
     day: date,
     fetched_at: datetime,
     urls: list[str],
+    allow_unlisted: bool = False,
 ) -> DailyQuotes:
-    """Pick the universe out of both markets. A stock absent from its market's table is an error."""
+    """Pick the universe out of both markets. A stock absent from its market's table is an error,
+    unless `allow_unlisted` (dry runs only): then it goes to `unlisted`."""
     quotes: dict[str, Quote] = {}
     no_trade: list[str] = []
-    absent: list[str] = []
+    absent: list[Stock] = []
     for stock in stocks:
         rows = twse if stock.market == "twse" else tpex
         if stock.ticker not in rows:
-            absent.append(f"{stock.ticker} ({stock.market})")
+            absent.append(stock)
         elif (quote := rows[stock.ticker]) is None:
             no_trade.append(stock.ticker)
         else:
             quotes[stock.ticker] = quote
-    if absent:
-        raise MarketDataError(f"{day}: not in the exchange data at all: {', '.join(absent)}")
+    if absent and not allow_unlisted:
+        listed = ", ".join(f"{s.ticker} ({s.market})" for s in absent)
+        raise MarketDataError(f"{day}: not in the exchange data at all: {listed}")
     return DailyQuotes(
-        date=day, fetched_at=fetched_at, urls=urls, quotes=quotes, no_trade=sorted(no_trade)
+        date=day,
+        fetched_at=fetched_at,
+        urls=urls,
+        quotes=quotes,
+        no_trade=sorted(no_trade),
+        unlisted=sorted(s.ticker for s in absent),
     )
 
 
 def fetch_daily_quotes(
-    day: date, universe: Universe, client: httpx.Client | None = None
+    day: date,
+    universe: Universe,
+    client: httpx.Client | None = None,
+    *,
+    allow_unlisted: bool = False,
 ) -> DailyQuotes:
     """Download both markets for `day`. One attempt each: on failure, a human re-runs."""
     params = {
@@ -190,6 +209,7 @@ def fetch_daily_quotes(
         day=day,
         fetched_at=datetime.now(TAIPEI).replace(microsecond=0),
         urls=urls,
+        allow_unlisted=allow_unlisted,
     )
 
 
@@ -204,12 +224,26 @@ def get_daily_quotes(
     refresh: bool = False,
     market_dir: Path = MARKET_DIR,
     client: httpx.Client | None = None,
+    allow_unlisted: bool = False,
 ) -> DailyQuotes:
-    """Cached quotes for `day`; downloads (and caches) them on the first call or with refresh."""
+    """Cached quotes for `day`; downloads (and caches) them on the first call or with refresh.
+
+    `allow_unlisted` is for dry runs of past dates only (see the module docstring). A cached day
+    with unlisted stocks is refused without it too, so the cache never hides a missing stock.
+    """
     path = quotes_path(day, market_dir)
     if path.exists() and not refresh:
-        return DailyQuotes.model_validate_json(path.read_text(encoding="utf-8"))
-    quotes = fetch_daily_quotes(day, universe, client)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(quotes.model_dump_json(indent=2), encoding="utf-8")
+        quotes = DailyQuotes.model_validate_json(path.read_text(encoding="utf-8"))
+    else:
+        quotes = fetch_daily_quotes(day, universe, client, allow_unlisted=allow_unlisted)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(quotes.model_dump_json(indent=2), encoding="utf-8")
+    if quotes.unlisted:
+        if not allow_unlisted:
+            raise MarketDataError(f"{day}: not in the exchange data at all: {quotes.unlisted}")
+        warnings.warn(
+            f"{day}: {quotes.unlisted} not in the exchange data (not listed yet?); "
+            "treated as having no quote (allow_unlisted)",
+            stacklevel=2,
+        )
     return quotes

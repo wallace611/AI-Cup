@@ -166,3 +166,36 @@ def test_nothing_is_cached_when_a_market_fails(
     with pytest.raises(MarketDataError):
         get_daily_quotes(DAY, universe, market_dir=tmp_path, client=client)
     assert not any(tmp_path.iterdir())
+
+
+# --- Stocks missing from the exchange data (dry runs of past dates only) -----------------------
+
+
+def test_missing_stock_is_skipped_only_with_the_flag(
+    twse: dict[str, Any], tpex: dict[str, Any]
+) -> None:
+    rows = parse_twse(twse, DAY)
+    del rows["2454"]  # as if 2454 were not listed yet that day
+    quotes = collect_quotes(
+        stocks(), rows, parse_tpex(tpex, DAY), day=DAY, fetched_at=NOW, urls=[],
+        allow_unlisted=True,
+    )  # fmt: skip
+    assert quotes.unlisted == ["2454"]
+    assert "2454" not in quotes.closes()  # no quote: cannot be bought
+
+
+def test_cached_day_with_unlisted_stocks_warns_or_fails(
+    tmp_path: Path, twse: dict[str, Any], tpex: dict[str, Any]
+) -> None:
+    del_2454 = {**twse, "tables": [dict(t) for t in twse["tables"]]}
+    for table in del_2454["tables"]:
+        table["data"] = [row for row in table.get("data", []) if row[:1] != ["2454"]]
+    universe = load_universe().model_copy(update={"stocks": stocks()})
+    client = fake_exchange(del_2454, tpex, [])
+
+    with pytest.raises(MarketDataError, match="2454"):  # competition: no flag, stop
+        get_daily_quotes(DAY, universe, market_dir=tmp_path, client=client)
+    with pytest.warns(UserWarning, match="2454"):  # dry run: skip it, loudly
+        get_daily_quotes(DAY, universe, market_dir=tmp_path, client=client, allow_unlisted=True)
+    with pytest.raises(MarketDataError, match="2454"):  # the cache does not hide it later
+        get_daily_quotes(DAY, universe, market_dir=tmp_path, client=client)

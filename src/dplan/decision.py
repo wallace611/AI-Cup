@@ -31,7 +31,7 @@ class DecisionItem(BaseModel):
     ticker: str = Field(description="4-digit code")
     action: Literal["BUY", "ADD", "TRIM", "SELL_ALL"]
     target_weight: float = Field(ge=0, le=0.25, description="fraction of NAV after the trade")
-    inference_refs: list[str] = Field(min_length=1, max_length=5, description="inf_id values")
+    inference_refs: list[str] = Field(min_length=1, max_length=8, description="inf_id values")
     funding_for: list[str] = Field(
         default_factory=list,
         description="only on TRIM/SELL_ALL done to pay for buys: tickers of those BUY/ADD items",

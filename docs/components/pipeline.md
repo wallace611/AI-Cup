@@ -42,4 +42,5 @@ report.clean        # True 才能上傳
 
 - **`team_id` 讀 `config/settings.yaml`**，主辦方配發後要記得改，否則檔名會錯。
 - **主動 ETF 持股：** context 階段會從 MoneyDJ 更新 `data/active_etfs/<代號>_<日期>.json`，同一檔取最新日期。下載失敗會警告並沿用舊檔，不會中斷流程。**只拿得到最新一期持股**，所以試跑過去日期時，用的也是最新持股，Active Share 僅供參考。
+- **`allow_unlisted`（只給試跑用）：** `run_pipeline(..., allow_unlisted=True)` 會把股票池中不在交易所資料裡的股票（例如還沒用新代號掛牌）當成沒有行情並警告，不中斷流程。命令列沒有這個選項，比賽時遇到一律報錯。
 - **有還沒 commit 的改動時會警告**，因為 `code_version` 會變成 `-dirty`，正式跑之前要先 commit。

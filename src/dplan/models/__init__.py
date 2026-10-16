@@ -1,6 +1,7 @@
 """Data contracts shared between pipeline stages."""
 
 from dplan.models.dplan import (
+    SCHEMA_VERSION,
     AgentMetadata,
     Decision,
     DPlan,
@@ -19,6 +20,7 @@ from dplan.models.portfolio import PortfolioContext, load_portfolio_context
 from dplan.models.universe import Stock, Universe, load_universe
 
 __all__ = [
+    "SCHEMA_VERSION",
     "AgentMetadata",
     "DPlan",
     "Decision",

@@ -72,7 +72,7 @@ def write_sources_and_observations(trade_date: date) -> None:
     """sources.json (the two exchanges) and observations.json (market breadth + one per
     AI-chain stock: close, 1-day and 5-day change, trading value against its 5-day average)."""
     days = last_trading_days(trade_date, 6)  # T-1 and the 5 trading days before it
-    quotes = [get_daily_quotes(d, universe) for d in days]
+    quotes = [get_daily_quotes(d, universe, allow_unlisted=True) for d in days]
     today, yesterday, five_ago = quotes[0], quotes[1], quotes[5]
 
     def pct_change(ticker: str, before: DailyQuotes) -> float:
@@ -132,7 +132,7 @@ def settle_into_datapack(day1: date, day2: date) -> Path:
     DataPack the backend would offer for day 2."""
     context = load_portfolio_context(RUNS / day1.isoformat() / "portfolio_context.json")
     plan = load_dplan(next((RUNS / day1.isoformat()).glob("D-Plan_*.json")))
-    fills = get_daily_quotes(day1, universe)
+    fills = get_daily_quotes(day1, universe, allow_unlisted=True)
 
     cash, holdings, excluded = float(context.cash), dict(context.holdings), []
     for order in plan.orders:
@@ -182,6 +182,7 @@ def run_day(day: date, datapack: Path | None) -> bool:
         datapack=datapack,
         runs_dir=RUNS,
         log=lambda line: print("  " + line.replace("\n", "\n  ")),
+        allow_unlisted=True,  # dry runs of past dates: skip stocks not listed yet, with a warning
     )
     return report.clean
 
@@ -207,7 +208,7 @@ def edge_cases(day1: date, day2: date, datapack: Path) -> None:
         path = RUNS / "edge_datapack.json"
         path.write_text(json.dumps(pack | changes), encoding="utf-8")
         run_pipeline(day2, client=fake, team_id=settings.team_id, datapack=path, runs_dir=RUNS,
-                     log=lambda _: None)  # fmt: skip
+                     log=lambda _: None, allow_unlisted=True)  # fmt: skip
 
     expect_error(
         "plan for a market holiday (10/26)",

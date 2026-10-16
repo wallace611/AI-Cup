@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from dplan.llm.base import LLMCall
 from dplan.models import (
+    SCHEMA_VERSION,
     AgentMetadata,
     Decision,
     DPlan,
@@ -243,7 +244,7 @@ def assemble(
     # are enforced on the assembled result, not only on the inputs.
     return DPlan.model_validate(
         {
-            "schema_version": "4.2",
+            "schema_version": SCHEMA_VERSION,
             "doc_type": "D-Plan",
             "team_id": team_id,
             "trade_date": trade_date,

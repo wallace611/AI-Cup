@@ -92,15 +92,19 @@ def prepare_context(
     team_id: str,
     universe: Universe,
     refresh: bool = False,
+    allow_unlisted: bool = False,
 ) -> tuple[PortfolioContext, list[str]]:
     """The context for `day` from a DataPack (None: all cash, for dry runs), plus notes for the
     human running the pipeline (voided orders, violations so far, price mismatches).
 
+    `allow_unlisted` is for dry runs of past dates only (see dplan.market_data).
     Raises ContextError, DataPackError or MarketDataError.
     """
     if not is_trading_day(day):
         raise ContextError(f"{day} is not a trading day")
-    quotes = get_daily_quotes(previous_trading_day(day), universe, refresh=refresh)
+    quotes = get_daily_quotes(
+        previous_trading_day(day), universe, refresh=refresh, allow_unlisted=allow_unlisted
+    )
     if datapack is None:
         return build_context(day, initial_state(), quotes), ["no DataPack: all-cash dry run"]
 
