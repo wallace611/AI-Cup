@@ -122,7 +122,8 @@ Rules for the pipeline:
 │   ├── models/                 # Pydantic models mirroring the schema + PortfolioContext, Universe
 │   ├── core/                   # shared deterministic logic: proposal (TradeProposal), report,
 │   │                           #   limits, simulate, decision_rules, rules, active_share
-│   ├── llm/                    # LLMClient interface + providers
+│   ├── llm/                    # LLMClient interface + providers; checked.py: ask, check, re-ask
+│   ├── briefing.py             # prompt text blocks: strategy, portfolio, observations, history
 │   ├── market_data.py          # trading calendar + T-1 quotes (close, volume, value) per stock
 │   ├── context.py              # PortfolioState + T-1 closes -> PortfolioContext
 │   ├── observation.py
@@ -171,6 +172,10 @@ and `content_as_of` / `fetched_at` (for the look-ahead check).
   stage-2 prompt as a binding commitment, not as loose context.
 - Inputs also include `config/etf_strategy.yaml` and a short summary of the last 3 D-Plans
   (to avoid flip-flopping; every round trip costs about 0.585%).
+- Code assigns the inference ids and checks every answer (refs exist, cash range within the
+  internal limits, every holding covered by an inference). A failing answer is sent back once
+  with the problems (`dplan.llm.checked`). Each inference also records the tickers it covers
+  (`inference_tickers`, internal) for the DecisionModule.
 
 ### 6.4 DecisionModule [LLM]
 

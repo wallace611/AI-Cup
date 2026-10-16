@@ -1,6 +1,7 @@
 """LLM access through one interface; the provider is chosen in config/settings.yaml."""
 
 from dplan.llm.base import (
+    LLMCall,
     LLMClient,
     LLMConfigError,
     LLMError,
@@ -20,6 +21,7 @@ def make_client(settings: LLMSettings) -> LLMClient:
 
 
 __all__ = [
+    "LLMCall",
     "LLMClient",
     "LLMConfigError",
     "LLMError",

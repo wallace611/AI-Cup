@@ -10,6 +10,7 @@
 | [simulation.md](simulation.md) | `dplan.core` | 模擬「委託成交後組合長怎樣」，以及各種共用的檢查規則 |
 | [orders.md](orders.md) | `dplan.orders` | 用官方公式把決策換算成委託股數 |
 | [constraints.md](constraints.md) | `dplan.constraints` | LLM 做完決策後的檢查，不合格就把原因交回去重寫 |
+| [market_inferencer.md](market_inferencer.md) | `dplan.market_inferencer` | [LLM] 市場觀點和個股推論，答案不合格會附上問題重問 |
 | [assembler.md](assembler.md) | `dplan.assembler`、`dplan.fallback` | 把各階段產出組成 D-Plan；緊急時產生不交易的 D-Plan |
 | [validator.md](validator.md) | `dplan.validator` | 提交前最後一道關卡，檢查 D-Plan 會不會被拒收或警告 |
 | [llm.md](llm.md) | `dplan.llm` | 呼叫 LLM 的統一介面（Gemini），包含第一次設定步驟 |
@@ -21,7 +22,7 @@ SourceModule（隊友） ──► sources.json
 Ledger + 交易所收盤價 ► 持股、現金、收盤價（PortfolioContext）
         │
         ▼
-Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（尚未實作）
+Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（MarketInferencer 已完成）
                                    ▲    │
                           違規清單  │    ▼
                               ConstraintChecker（含產生委託）
@@ -30,7 +31,7 @@ Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（尚�
                        組裝 D-Plan → Validator → 人工上傳   ← [code] 負責計算與把關
 ```
 
-目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm（介面與 Gemini 連線）。
+目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm（介面與 Gemini 連線）、market_inferencer。
 
 ## 範例程式
 
@@ -39,5 +40,5 @@ Observation → MarketInferencer → Decision      ← [LLM] 負責判斷（尚�
 ```powershell
 conda activate ai-cup
 python scripts/demo_context.py       # 換成 models、orders、simulation、constraints、
-                                     #   assembler、fallback、validator、llm
+                                     #   assembler、fallback、validator、llm、market_inferencer
 ```

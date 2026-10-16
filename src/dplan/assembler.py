@@ -21,8 +21,9 @@ from functools import cache
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
+from dplan.llm.base import LLMCall
 from dplan.models import (
     AgentMetadata,
     Decision,
@@ -40,17 +41,6 @@ TAIPEI = ZoneInfo("Asia/Taipei")
 
 class AssemblyError(Exception):
     """The stage outputs cannot form a consistent plan."""
-
-
-class LLMCall(BaseModel):
-    """Usage of one LLM call, as returned in LLMResult."""
-
-    model_config = ConfigDict(frozen=True)
-
-    provider: str
-    model_version: str
-    input_tokens: int
-    output_tokens: int
 
 
 class StageOutputs(BaseModel):

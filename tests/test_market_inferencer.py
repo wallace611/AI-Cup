@@ -1,0 +1,163 @@
+"""MarketInferencer: two stages with FakeLLMClient, checks, retry with feedback, briefing."""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from conftest import HELD, NEW, TEAM_042, make_context
+from dplan.briefing import history_text, load_strategy, portfolio_text, recent_plans
+from dplan.llm import LLMResponseError
+from dplan.llm.checked import AnswerRejectedError
+from dplan.llm.fake import FakeLLMClient
+from dplan.market_inferencer import (
+    InferencesAnswer,
+    MarketViewAnswer,
+    StockInference,
+    infer_market,
+)
+from dplan.models import Observation, load_dplan, load_universe, write_dplan
+
+OBSERVATIONS = [
+    Observation(obs_id="O1", source_ref=["S1"], topic="us_overnight",
+                statement="SOX -1.8%、NDX -0.9%", values={"SOX_chg_pct": -1.8}),
+    Observation(obs_id="O2", source_ref=["S2"], topic="stock_momentum",
+                statement=f"{NEW} 近 5 日成交量放大 2.1 倍", values={"volume_ratio_5d": 2.1}),
+]  # fmt: skip
+
+VIEW = MarketViewAnswer(
+    basis_refs=["O1"],
+    logic="美股半導體隔夜回檔（O1），但未擴散至大盤，判定中性震盪，維持曝險",
+    regime="neutral",
+    stance="neutral",
+    net_exposure_intent="hold",
+    cash_pct_min=0.03,
+    cash_pct_max=0.08,
+    counter_evidence="SOX 若連跌兩日將轉為 risk_off",
+)
+INFERENCES = InferencesAnswer(
+    inferences=[
+        StockInference(
+            tickers=[NEW],
+            premise_refs=["O2"],
+            logic=f"{NEW} 成交量放大 2.1 倍（O2），資金動能轉強，符合瓶頸動能建倉條件",
+            conclusion="新建倉候選",
+            counter_evidence=None,
+        ),
+        StockInference(
+            tickers=list(HELD),
+            premise_refs=["O1"],
+            logic="其餘持股無個別新事證，美股回檔（O1）幅度有限，維持既有配置",
+            conclusion="維持",
+            counter_evidence=None,
+        ),
+    ]
+)
+
+
+def run(client: FakeLLMClient, **overrides):  # noqa: ANN201
+    kwargs = {
+        "observations": OBSERVATIONS,
+        "context": make_context(),
+        "universe": load_universe(),
+        "strategy": load_strategy(),
+    } | overrides
+    return infer_market(client, **kwargs)
+
+
+def test_two_stages_produce_view_and_numbered_inferences() -> None:
+    client = FakeLLMClient([VIEW, INFERENCES])
+    result = run(client)
+
+    assert result.market_view.posture.target_cash_pct_range == (0.03, 0.08)
+    assert [i.inf_id for i in result.inferences] == ["I1", "I2"]
+    assert result.inferences[0].conclusion == "新建倉候選"
+    assert result.inference_tickers == {"I1": [NEW], "I2": list(HELD)}
+    assert len(result.llm_calls) == 2
+
+
+def test_stage_two_prompt_carries_the_binding_view() -> None:
+    client = FakeLLMClient([VIEW, INFERENCES])
+    run(client)
+    view_prompt, inference_prompt = client.prompts
+    assert "主動 AI 供應鏈瓶頸動能" in view_prompt  # strategy
+    assert "O1 [us_overnight] SOX -1.8%" in view_prompt  # observations
+    assert "net_exposure_intent: hold" in inference_prompt
+    assert "within 3% to 8% of NAV" in inference_prompt
+    assert f"{NEW} " in inference_prompt  # the universe list
+
+
+def test_rejected_answer_is_sent_back_once_with_the_problems() -> None:
+    bad = VIEW.model_copy(update={"basis_refs": ["O9"]})
+    client = FakeLLMClient([bad, VIEW, INFERENCES])
+    result = run(client)
+
+    assert result.market_view.basis_refs == ["O1"]
+    assert len(result.llm_calls) == 3  # the rejected call counts for agent_metadata
+    retry_prompt = client.prompts[1]
+    assert "basis_refs cites ['O9']" in retry_prompt
+    assert '"O9"' in retry_prompt  # the previous answer is shown
+
+
+def test_second_rejection_stops_the_stage() -> None:
+    bad = VIEW.model_copy(update={"cash_pct_min": 0.10, "cash_pct_max": 0.05})
+    with pytest.raises(AnswerRejectedError, match="cash_pct_min 0.1 is above") as caught:
+        run(FakeLLMClient([bad, bad]))
+    assert len(caught.value.calls) == 2
+
+
+def test_cash_range_must_respect_internal_limits() -> None:
+    wide = VIEW.model_copy(update={"cash_pct_min": 0.0, "cash_pct_max": 0.25})
+    with pytest.raises(AnswerRejectedError, match=r"must lie within \[0.02, 0.22\]"):
+        run(FakeLLMClient([wide, wide]))
+
+
+def test_day_one_all_cash_requires_increase() -> None:
+    day_one = make_context(holdings={}, cash=1_000_000_000, prev_nav=1_000_000_000)
+    with pytest.raises(AnswerRejectedError, match="the intent must be increase"):
+        run(FakeLLMClient([VIEW, VIEW]), context=day_one)
+
+
+def test_every_holding_must_be_covered() -> None:
+    partial = InferencesAnswer(inferences=INFERENCES.inferences[:1])
+    with pytest.raises(AnswerRejectedError, match="are not covered by any inference"):
+        run(FakeLLMClient([VIEW, partial, partial]))
+
+
+def test_unknown_refs_and_tickers_are_rejected() -> None:
+    item = INFERENCES.inferences[0].model_copy(update={"premise_refs": ["O7"], "tickers": ["9999"]})
+    bad = InferencesAnswer(inferences=[item, INFERENCES.inferences[1]])
+    with pytest.raises(AnswerRejectedError) as caught:
+        run(FakeLLMClient([VIEW, bad, bad]))
+    assert any("['O7']" in p for p in caught.value.problems)
+    assert any("['9999']" in p for p in caught.value.problems)
+
+
+def test_schema_mismatch_is_not_retried() -> None:
+    with pytest.raises(LLMResponseError):
+        run(FakeLLMClient(['{"regime": "sideways"}']))
+
+
+# --- Briefing blocks ---------------------------------------------------------------------------
+
+
+def test_portfolio_text_lists_holdings_by_weight() -> None:
+    text = portfolio_text(make_context(), load_universe())
+    assert "cash 50,000,000 (5.00%) | 25 holdings" in text
+    assert "weight 3.80%" in text
+
+
+def test_recent_plans_are_read_from_dated_run_folders(tmp_path: Path) -> None:
+    plan = load_dplan(TEAM_042)
+    for folder in ("2026-10-27", "demo"):
+        (tmp_path / folder).mkdir()
+    write_dplan(plan, tmp_path / "2026-10-27" / plan.filename)
+    write_dplan(plan, tmp_path / "demo" / plan.filename)  # not a date: ignored
+
+    assert recent_plans(date(2026, 10, 27), runs_dir=tmp_path) == []  # only earlier days
+    found = recent_plans(date(2026, 10, 28), runs_dir=tmp_path)
+    assert len(found) == 1
+    text = history_text(found)
+    assert text.startswith("2026-10-27: regime neutral")
+    assert "TRIM 2330 -> 23.0%" in text
+    assert history_text([]) == "None: this is our first trading day."
