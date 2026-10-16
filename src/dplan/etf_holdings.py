@@ -5,6 +5,10 @@ MoneyDJ republishes all of them on one page layout, so this module reads that pa
 
     https://www.moneydj.com/ETF/X/Basic/Basic0007B.xdjhtm?etfid=<code>.TW
 
+The page only shows the latest published holdings: there is no history. In the competition that
+is what we want (the day's latest holdings); a dry run of a past date also gets today's latest
+holdings, so its Active Share is only indicative.
+
 Only stocks count ("前 15 大持股個股"): futures and other non-stock rows are dropped. Foreign
 stocks are kept with their MoneyDJ code (e.g. NVDA.US); they never match our tickers. Files go
 to data/active_etfs/<code>_<as_of>.json, the format of core.active_share.EtfHoldings.

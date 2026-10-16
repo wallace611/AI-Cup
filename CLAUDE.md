@@ -193,8 +193,8 @@ and `content_as_of` / `fetched_at` (for the look-ahead check).
 - Inputs also include `config/etf_strategy.yaml` and a short summary of the last 3 D-Plans
   (to avoid flip-flopping; every round trip costs about 0.585%).
 - Code assigns the inference ids and checks every answer (refs exist, cash range within the
-  internal limits, every holding covered by an inference). A failing answer is sent back once
-  with the problems (`dplan.llm.checked`). Each inference also records the tickers it covers
+  internal limits, every holding covered by an inference). A failing answer is sent back with the
+  problems (up to two re-asks per stage) (`dplan.llm.checked`). Each inference also records the tickers it covers
   (`inference_tickers`, internal) for the DecisionModule.
 
 ### 6.4 DecisionModule [LLM]

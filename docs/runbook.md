@@ -112,6 +112,8 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 
 跑完兩天之後，還會測一輪 edge case，例如休市日、DataPack 未結算或日期錯誤、缺檔案、手改 D-Plan。sources 和 observations 由行情自動產生，結果寫在 `runs/dryrun/`。
 
+**試跑過去日期的限制：** 主動 ETF 持股只拿得到最新一期，所以 Active Share 用的是試跑當下的最新持股，不是那一天的持股，數字僅供參考。
+
 **結束代碼：** `0` 代表通過，可以上傳；`2` 代表沒通過或中途出錯，要看畫面訊息和 `validation.txt`。
 
 正常的畫面大概長這樣：
@@ -137,7 +139,7 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 |---|---|
 | 讀 DataPack：持股、現金、`nav_tradable` | 隊伍代號、交易日要對；`as_of_date` 必須是前一個交易日；必須已經結算完 |
 | 抓前一交易日 150 檔的收盤價，存到 `data/market/<日期>.json`；重跑時讀快取，價格不會變 | 那天必須是交易日；行情已經公布；150 檔都在交易所資料裡 |
-| 從 MoneyDJ 更新 30 檔主動 ETF 的持股（Active Share 用） | 下載失敗只警告，沿用舊資料 |
+| 從 MoneyDJ 更新 30 檔主動 ETF 的持股（Active Share 用）。只拿得到最新一期，沒有歷史資料 | 下載失敗只警告，沿用舊資料 |
 | 寫出 `portfolio_context.json`，並備份 `datapack.json` | 持有的股票都要有收盤價 |
 
 **只提醒、不擋**的事項（畫面上的 `NOTE`）：
@@ -154,7 +156,7 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 | 第 2 次 | **inferences**：個股推論。第 1 次的 posture 會原文放進提示詞，作為必須遵守的承諾 | 引用的 obs_id 存在；股票在 150 檔內；**每一檔持股都至少被一條推論涵蓋** |
 
 - 模型會同時看到我們的 ETF 策略（`config/etf_strategy.yaml`），以及前 3 天的 D-Plan 摘要，避免反覆翻多翻空。
-- 答案不合格時，會把問題附回提示詞重問一次；第二次還不合格就停止。
+- 答案不合格時，會把問題附回提示詞重問，每次呼叫最多重問 2 次；還不合格就停止。
 
 ### ③ decision：今天做哪些交易 [LLM + 程式]
 

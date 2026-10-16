@@ -13,7 +13,7 @@ internal and never enters the D-Plan.
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
 from dplan.briefing import (
     cash_pct,
@@ -42,6 +42,9 @@ from dplan.prompts import render_prompt
 # Schema limits on the assembled D-Plan (D-Plan.schema_v4.2.json).
 MAX_INFERENCES = 60
 MAX_OBSERVATIONS = 100
+MAX_PREMISES = 10  # premise_refs per inference
+
+ATTEMPTS = 3  # per stage: the first answer plus two re-asks with the problems listed
 
 # --- What the model is asked to return ---------------------------------------------------------
 
@@ -61,7 +64,9 @@ class MarketViewAnswer(BaseModel):
 
 class StockInference(BaseModel):
     tickers: list[str] = Field(min_length=1, description="4-digit codes from the universe")
-    premise_refs: list[str] = Field(min_length=1, max_length=10, description="obs_id values")
+    premise_refs: list[str] = Field(
+        min_length=1, max_length=MAX_PREMISES, description="obs_id values"
+    )
     logic: str = Field(min_length=20, max_length=1000, description="Traditional Chinese")
     conclusion: str = Field(max_length=300, description="direction, Traditional Chinese")
     counter_evidence: str | None = Field(max_length=500, description="Traditional Chinese")
@@ -69,6 +74,16 @@ class StockInference(BaseModel):
 
 class InferencesAnswer(BaseModel):
     inferences: list[StockInference]
+
+
+def inferences_answer_for(universe: Universe) -> type[InferencesAnswer]:
+    """InferencesAnswer whose tickers can only be universe codes (an enum in the JSON schema)."""
+    item = create_model(
+        "StockInference",
+        __base__=StockInference,
+        tickers=(list[universe.ticker_type()], Field(min_length=1, description="4-digit codes")),
+    )
+    return create_model("InferencesAnswer", __base__=InferencesAnswer, inferences=(list[item], ...))
 
 
 # --- What the stage returns --------------------------------------------------------------------
@@ -132,9 +147,9 @@ def check_inferences(
     answer: InferencesAnswer,
     observations: Sequence[Observation],
     context: PortfolioContext,
-    universe: Universe,
     basis_refs: Sequence[str] = (),
 ) -> list[str]:
+    """Universe membership needs no check: the answer schema only allows universe tickers."""
     problems = []
     if not answer.inferences:
         problems.append("no inferences were given")
@@ -151,8 +166,6 @@ def check_inferences(
     for n, item in enumerate(answer.inferences, start=1):
         if missing := _unknown(item.premise_refs, known):
             problems.append(f"inference #{n} cites {missing}, which are not in the observations")
-        if unknown := _unknown(item.tickers, set(universe.tickers)):
-            problems.append(f"inference #{n} names {unknown}, which are not in the universe")
     covered = {t for item in answer.inferences for t in item.tickers}
     if uncovered := sorted(set(context.holdings) - covered):
         problems.append(f"holdings {uncovered} are not covered by any inference")
@@ -226,6 +239,7 @@ def infer_market(
         MarketViewAnswer,
         lambda a: check_market_view(a, observations, context, limits),
         stage="market_view",
+        attempts=ATTEMPTS,
     )
     market_view = to_market_view(view_answer)
 
@@ -236,14 +250,17 @@ def infer_market(
         market_view=market_view_text(market_view),
         universe=universe_text(universe),
         min_candidates=limits.min_holdings,
+        max_inferences=MAX_INFERENCES,
+        max_premises=MAX_PREMISES,
     )
     try:
         answer, more_calls, more_rejected = ask_checked(
             client,
             prompt,
-            InferencesAnswer,
-            lambda a: check_inferences(a, observations, context, universe, market_view.basis_refs),
+            inferences_answer_for(universe),
+            lambda a: check_inferences(a, observations, context, market_view.basis_refs),
             stage="inferences",
+            attempts=ATTEMPTS,
         )
     except AnswerRejectedError as e:  # keep stage-1 rejections and calls in the evidence
         e.rejected[:0], e.calls[:0] = rejected, calls

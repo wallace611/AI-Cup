@@ -118,8 +118,9 @@ def _save_rejections(path: Path, error: AnswerRejectedError) -> None:
 
 
 def load_benchmarks(directory: Path = BENCHMARKS_DIR) -> list[EtfHoldings]:
-    """Active ETF top-15 holdings (<code>_<as_of>.json, the newest file per ETF); an empty list
-    (Active Share reported as unchecked) if none."""
+    """Active ETF holdings (<code>_<as_of>.json, the newest file per ETF, whatever the trade
+    date: no history is available, see dplan.etf_holdings); an empty list (Active Share
+    reported as unchecked) if none."""
     newest: dict[str, Path] = {}
     for path in sorted(directory.glob("[0-9]*_*.json")):  # sorted: later dates win
         newest[path.stem.split("_")[0]] = path

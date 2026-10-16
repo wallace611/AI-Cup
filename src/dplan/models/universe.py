@@ -3,7 +3,7 @@
 import json
 from datetime import date
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -43,6 +43,12 @@ class Universe(BaseModel):
     @property
     def tickers(self) -> frozenset[str]:
         return frozenset(s.ticker for s in self.stocks)
+
+    def ticker_type(self) -> Any:
+        """Literal of the universe tickers, for the answer schemas of the LLM stages: the JSON
+        schema sent to the model lists them as an enum, so structured output cannot name a stock
+        outside the universe."""
+        return Literal[tuple(sorted(self.tickers))]
 
     def get(self, ticker: str) -> Stock:
         for stock in self.stocks:

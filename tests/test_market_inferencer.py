@@ -1,5 +1,6 @@
 """MarketInferencer: two stages with FakeLLMClient, checks, retry with feedback, briefing."""
 
+import json
 from datetime import date
 from pathlib import Path
 
@@ -11,10 +12,12 @@ from dplan.llm import LLMResponseError
 from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
 from dplan.market_inferencer import (
+    ATTEMPTS,
     InferencesAnswer,
     MarketViewAnswer,
     StockInference,
     infer_market,
+    inferences_answer_for,
 )
 from dplan.models import Observation, load_dplan, load_universe, write_dplan
 
@@ -99,38 +102,46 @@ def test_rejected_answer_is_sent_back_once_with_the_problems() -> None:
     assert '"O9"' in retry_prompt  # the previous answer is shown
 
 
-def test_second_rejection_stops_the_stage() -> None:
+def test_stage_stops_after_its_last_attempt() -> None:
     bad = VIEW.model_copy(update={"cash_pct_min": 0.10, "cash_pct_max": 0.05})
     with pytest.raises(AnswerRejectedError, match="cash_pct_min 0.1 is above") as caught:
-        run(FakeLLMClient([bad, bad]))
-    assert len(caught.value.calls) == 2
+        run(FakeLLMClient([bad] * ATTEMPTS))
+    assert len(caught.value.calls) == ATTEMPTS
 
 
 def test_cash_range_must_respect_internal_limits() -> None:
     wide = VIEW.model_copy(update={"cash_pct_min": 0.0, "cash_pct_max": 0.25})
     with pytest.raises(AnswerRejectedError, match=r"must lie within \[0.02, 0.22\]"):
-        run(FakeLLMClient([wide, wide]))
+        run(FakeLLMClient([wide] * ATTEMPTS))
 
 
 def test_day_one_all_cash_requires_increase() -> None:
     day_one = make_context(holdings={}, cash=1_000_000_000, prev_nav=1_000_000_000)
     with pytest.raises(AnswerRejectedError, match="the intent must be increase"):
-        run(FakeLLMClient([VIEW, VIEW]), context=day_one)
+        run(FakeLLMClient([VIEW] * ATTEMPTS), context=day_one)
 
 
 def test_every_holding_must_be_covered() -> None:
     partial = InferencesAnswer(inferences=INFERENCES.inferences[:1])
     with pytest.raises(AnswerRejectedError, match="are not covered by any inference"):
-        run(FakeLLMClient([VIEW, partial, partial]))
+        run(FakeLLMClient([VIEW, *[partial] * ATTEMPTS]))
 
 
-def test_unknown_refs_and_tickers_are_rejected() -> None:
-    item = INFERENCES.inferences[0].model_copy(update={"premise_refs": ["O7"], "tickers": ["9999"]})
+def test_unknown_observation_refs_are_rejected() -> None:
+    item = INFERENCES.inferences[0].model_copy(update={"premise_refs": ["O7"]})
     bad = InferencesAnswer(inferences=[item, INFERENCES.inferences[1]])
-    with pytest.raises(AnswerRejectedError) as caught:
-        run(FakeLLMClient([VIEW, bad, bad]))
-    assert any("['O7']" in p for p in caught.value.problems)
-    assert any("['9999']" in p for p in caught.value.problems)
+    with pytest.raises(AnswerRejectedError, match=r"cites \['O7'\]"):
+        run(FakeLLMClient([VIEW, *[bad] * ATTEMPTS]))
+
+
+def test_tickers_are_an_enum_of_the_universe() -> None:
+    universe = load_universe()
+    schema = json.dumps(inferences_answer_for(universe).model_json_schema())
+    assert '"enum": [' in schema and '"2330"' in schema  # what the model is given
+
+    outside = INFERENCES.inferences[0].model_copy(update={"tickers": ["9999"]})
+    with pytest.raises(LLMResponseError, match="9999"):  # cannot pass the answer schema
+        run(FakeLLMClient([VIEW, InferencesAnswer(inferences=[outside])]))
 
 
 def test_schema_mismatch_is_not_retried() -> None:
@@ -179,12 +190,13 @@ def test_stage_two_failure_keeps_stage_one_evidence() -> None:
     bad_view = VIEW.model_copy(update={"basis_refs": ["O9"]})
     partial = InferencesAnswer(inferences=INFERENCES.inferences[:1])
     with pytest.raises(AnswerRejectedError) as caught:
-        run(FakeLLMClient([bad_view, VIEW, partial, partial]))
-    assert [r.stage for r in caught.value.rejected] == ["market_view", "inferences", "inferences"]
-    assert len(caught.value.calls) == 4
+        run(FakeLLMClient([bad_view, VIEW, *[partial] * ATTEMPTS]))
+    stages = [r.stage for r in caught.value.rejected]
+    assert stages == ["market_view"] + ["inferences"] * ATTEMPTS
+    assert len(caught.value.calls) == 2 + ATTEMPTS
 
 
 def test_schema_limits_on_inferences_are_checked() -> None:
     many = InferencesAnswer(inferences=[INFERENCES.inferences[1]] * 61)
     with pytest.raises(AnswerRejectedError, match="61 inferences; at most 60"):
-        run(FakeLLMClient([VIEW, many, many]))
+        run(FakeLLMClient([VIEW, *[many] * ATTEMPTS]))

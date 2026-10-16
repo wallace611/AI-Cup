@@ -9,7 +9,7 @@ ConstraintChecker. Any violation goes back to the model with the reasons, up to 
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
 from dplan.briefing import cash_pct, holding_weights, strategy_text
 from dplan.constraints import ConstraintResult, check_constraints
@@ -46,6 +46,26 @@ class NoTradeItem(BaseModel):
 class DecisionAnswer(BaseModel):
     decisions: list[DecisionItem]
     no_trade: list[NoTradeItem]
+
+
+def decision_answer_for(universe: Universe) -> type[DecisionAnswer]:
+    """DecisionAnswer whose tickers can only be universe codes (an enum in the JSON schema)."""
+    code = universe.ticker_type()
+    item = create_model(
+        "DecisionItem",
+        __base__=DecisionItem,
+        ticker=(code, Field(description="4-digit code")),
+        funding_for=(list[code], DecisionItem.model_fields["funding_for"]),
+    )
+    no_trade = create_model(
+        "NoTradeItem",
+        __base__=NoTradeItem,
+        ticker=(code, Field(description="4-digit code of a current holding left unchanged")),
+    )
+    return create_model(
+        "DecisionAnswer", __base__=DecisionAnswer, decisions=(list[item], ...),
+        no_trade=(list[no_trade], ...),
+    )  # fmt: skip
 
 
 # --- What the stage returns --------------------------------------------------------------------
@@ -246,7 +266,12 @@ def decide(
         return problems
 
     _, calls, rejected = ask_checked(
-        client, prompt, DecisionAnswer, check, stage="decision", attempts=1 + MAX_RETRIES
+        client,
+        prompt,
+        decision_answer_for(universe),
+        check,
+        stage="decision",
+        attempts=1 + MAX_RETRIES,
     )
     result = checked["last"]
     assert result is not None  # a passing answer always ran the constraint check

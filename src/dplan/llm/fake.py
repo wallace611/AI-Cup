@@ -10,8 +10,8 @@ from dplan.llm.base import LLMResponseError, LLMResult, T
 class FakeLLMClient:
     """Returns queued answers in order and records every prompt it receives.
 
-    Each queued answer is a model instance (returned as is, if it matches the requested
-    schema) or a JSON string (validated against the requested schema, like a real provider).
+    Each queued answer is a model instance or a JSON string. Both are validated against the
+    requested schema, as a real provider's output is (a ticker outside an enum fails here too).
     """
 
     provider = "other"
@@ -26,15 +26,13 @@ class FakeLLMClient:
         if not self._answers:
             raise LLMResponseError("FakeLLMClient has no answers left")
         answer = self._answers.pop(0)
-        if isinstance(answer, str):
-            try:
+        try:  # same contract as the real providers
+            if isinstance(answer, str):
                 output = schema.model_validate_json(answer)
-            except ValidationError as e:  # same contract as the real providers
-                raise LLMResponseError(f"fake output does not match {schema.__name__}: {e}") from e
-        elif isinstance(answer, schema):
-            output = answer
-        else:
-            raise LLMResponseError(f"queued {type(answer).__name__}, asked for {schema.__name__}")
+            else:
+                output = schema.model_validate(answer.model_dump())
+        except ValidationError as e:
+            raise LLMResponseError(f"fake output does not match {schema.__name__}: {e}") from e
         return LLMResult[schema](
             output=output,
             provider=self.provider,

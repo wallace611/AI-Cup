@@ -7,14 +7,13 @@
 1. **市場觀點（market_view）：** regime、stance，以及 posture（淨曝險意圖＋委託後現金區間）。
 2. **個股推論（inferences）：** 第 1 步的 posture 會原文貼進提示詞，當成必須遵守的承諾。
 
-每個回答都會**用程式檢查**，不合格就把問題清單附回提示詞重問一次；第二次還是不合格，就丟出 `AnswerRejectedError`。
+**股票代號在回答格式裡就限定為 150 檔之一**（JSON schema 的 enum），模型填不出股票池以外的代號。其餘部分，每個回答都會**用程式檢查**，不合格就把問題清單附回提示詞重問，**每個階段最多重問 2 次**；還是不合格就丟出 `AnswerRejectedError`。提示詞也會先講清楚數量上限（最多 60 條推論、每條最多引用 10 筆事實），避免模型一開始就把每檔股票各寫一條。
 
 | 檢查 | 例子 |
 |---|---|
 | 引用的 obs_id 存在 | `basis_refs cites ['O9'], which are not in the observations` |
 | 現金區間在內部限制 2–22% 之內、下限 ≤ 上限 | `cash range [0.0, 0.25] must lie within [0.02, 0.22]` |
 | 現金超過 22%（例如第一天全現金）時意圖必須是 increase | `the intent must be increase` |
-| 股票在 150 檔內 | `inference #1 names ['9999'], which are not in the universe` |
 | 每檔持股都至少被一條推論涵蓋 | `holdings ['2317'] are not covered by any inference` |
 
 ## 怎麼用

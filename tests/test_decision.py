@@ -5,6 +5,7 @@ import pytest
 from conftest import HELD, NEW, make_context
 from dplan.briefing import load_strategy
 from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem, decide
+from dplan.llm import LLMResponseError
 from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
 from dplan.market_inferencer import MarketAnalysis
@@ -138,3 +139,12 @@ def test_decision_without_an_order_belongs_in_no_trade() -> None:
     )  # fmt: skip
     with pytest.raises(AnswerRejectedError, match="produces no order"):
         run(idle, idle, idle, idle)
+
+
+def test_decision_tickers_are_an_enum_of_the_universe() -> None:
+    outside = GOOD.model_copy(
+        update={"decisions": [GOOD.decisions[0], GOOD.decisions[1].model_copy(
+            update={"ticker": "9999"})]}
+    )  # fmt: skip
+    with pytest.raises(LLMResponseError, match="9999"):
+        run(outside)

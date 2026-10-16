@@ -276,7 +276,7 @@ def edge_cases(day1: date, day2: date, datapack: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--day1", type=date.fromisoformat, default=date(2026, 10, 13))
+    parser.add_argument("--day1", type=date.fromisoformat, default=date(2026, 10, 15))
     day1 = parser.parse_args().day1
     day2 = next_trading_day(day1)
 

@@ -41,5 +41,5 @@ report.clean        # True 才能上傳
 ## 注意
 
 - **`team_id` 讀 `config/settings.yaml`**，主辦方配發後要記得改，否則檔名會錯。
-- **主動 ETF 持股：** context 階段會從 MoneyDJ 更新 `data/active_etfs/<代號>_<日期>.json`，同一檔取最新日期。下載失敗會警告並沿用舊檔，不會中斷流程。
+- **主動 ETF 持股：** context 階段會從 MoneyDJ 更新 `data/active_etfs/<代號>_<日期>.json`，同一檔取最新日期。下載失敗會警告並沿用舊檔，不會中斷流程。**只拿得到最新一期持股**，所以試跑過去日期時，用的也是最新持股，Active Share 僅供參考。
 - **有還沒 commit 的改動時會警告**，因為 `code_version` 會變成 `-dirty`，正式跑之前要先 commit。
