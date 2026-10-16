@@ -185,6 +185,9 @@ and `content_as_of` / `fetched_at` (for the look-ahead check).
 - Every holding from yesterday must appear in exactly one of the two lists.
 - A sell whose purpose is to fund a buy must set `funding_for` to the BUY/ADD decision ids.
 - On retry, the previous output and the ConstraintChecker violation list are appended to the prompt.
+- The model answers per ticker and never sees or writes ids: code assigns D1.., maps
+  `funding_for` tickers to ids, checks that each decision cites an inference about its stock,
+  and rejects decisions that produce no order.
 
 ### 6.5 ConstraintChecker [code]
 

@@ -1,0 +1,140 @@
+"""DecisionModule: id assignment, ConstraintChecker feedback, retries, citation checks."""
+
+import pytest
+
+from conftest import HELD, NEW, make_context
+from dplan.briefing import load_strategy
+from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem, decide
+from dplan.llm.checked import AnswerRejectedError
+from dplan.llm.fake import FakeLLMClient
+from dplan.market_inferencer import MarketAnalysis
+from dplan.models import Inference, MarketView, Posture, load_universe
+
+WEAK = HELD[0]  # the holding we trim to pay for NEW
+
+ANALYSIS = MarketAnalysis(
+    market_view=MarketView(
+        basis_refs=["O1"],
+        logic="美股半導體回檔但台股僅溫和收黑，判定中性震盪，換股不改總曝險",
+        regime="neutral",
+        stance="neutral",
+        posture=Posture(net_exposure_intent="hold", target_cash_pct_range=(0.03, 0.08)),
+        counter_evidence=None,
+    ),
+    inferences=[
+        Inference(
+            inf_id="I1",
+            premise_refs=["O2"],
+            counter_evidence=None,
+            logic=f"{NEW} 成交量放大 2.1 倍（O2），資金動能轉強，可新建倉",
+        ),
+        Inference(
+            inf_id="I2",
+            premise_refs=["O1"],
+            counter_evidence=None,
+            logic="其餘持股無個別新事證，美股回檔幅度有限，維持既有配置",
+        ),
+        Inference(
+            inf_id="I3",
+            premise_refs=["O3"],
+            counter_evidence=None,
+            logic=f"{WEAK} 近 20 日相對大盤 -3.2%（O3），為持股中最弱，優先讓出資金",
+        ),
+    ],  # fmt: skip
+    inference_tickers={"I1": [NEW], "I2": list(HELD), "I3": [WEAK]},
+    llm_calls=[],
+)
+
+GOOD = DecisionAnswer(
+    decisions=[
+        DecisionItem(
+            ticker=WEAK,
+            action="TRIM",
+            target_weight=0.018,
+            inference_refs=["I3"],
+            funding_for=[NEW],
+        ),
+        DecisionItem(ticker=NEW, action="BUY", target_weight=0.025, inference_refs=["I1"]),
+    ],  # fmt: skip
+    no_trade=[NoTradeItem(ticker=t, reason_refs=["I2"]) for t in HELD[1:]],
+)
+
+
+def run(*answers: DecisionAnswer):  # noqa: ANN201
+    client = FakeLLMClient(list(answers))
+    result = decide(
+        client,
+        analysis=ANALYSIS,
+        context=make_context(),
+        universe=load_universe(),
+        strategy=load_strategy(),
+        benchmarks=[],
+    )
+    return result, client
+
+
+def test_good_answer_passes_with_ids_and_orders() -> None:
+    result, client = run(GOOD)
+    proposal = result.constraints.proposal
+    assert [(d.decision_id, d.ticker) for d in proposal.decisions] == [("D1", WEAK), ("D2", NEW)]
+    assert proposal.decisions[0].funding_for == ["D2"]
+    assert [(o.side, o.ticker, o.shares) for o in proposal.orders] == [
+        ("SELL", WEAK, 200_000),
+        ("BUY", NEW, 250_000),
+    ]
+    assert result.constraints.passed and len(result.llm_calls) == 1
+
+
+def test_prompt_shows_holdings_inferences_and_cash_range() -> None:
+    _, client = run(GOOD)
+    prompt = client.prompts[0]
+    assert f"I3 | about: {WEAK}" in prompt
+    assert "weight 3.80%" in prompt
+    assert "within 3.00% to 8.00% of NAV" in prompt
+
+
+def test_violation_is_sent_back_and_fixed() -> None:
+    missing_one = GOOD.model_copy(update={"no_trade": GOOD.no_trade[1:]})
+    result, client = run(missing_one, GOOD)
+    assert result.constraints.passed and len(result.llm_calls) == 2
+    retry = client.prompts[1]
+    assert "[COVERAGE]" in retry
+    assert f"D1 = TRIM {WEAK}" in retry  # ids are explained, since the model never saw them
+
+
+def test_gives_up_after_three_retries() -> None:
+    greedy = GOOD.model_copy(
+        update={"decisions": [GOOD.decisions[0], GOOD.decisions[1].model_copy(
+            update={"target_weight": 0.12})]}
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError, match="WEIGHT_LIMIT") as caught:
+        run(greedy, greedy, greedy, greedy)
+    assert len(caught.value.calls) == 4
+
+
+def test_decision_must_cite_an_inference_about_its_stock() -> None:
+    wrong = GOOD.model_copy(
+        update={"decisions": [GOOD.decisions[0], GOOD.decisions[1].model_copy(
+            update={"inference_refs": ["I2"]})]}
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError, match=f"none of them is about {NEW}"):
+        run(wrong, wrong, wrong, wrong)
+
+
+def test_funding_for_must_name_a_buy_in_the_answer() -> None:
+    orphan = GOOD.model_copy(
+        update={"decisions": [GOOD.decisions[0].model_copy(update={"funding_for": ["2330"]}),
+                              GOOD.decisions[1]]}
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError, match="which have no BUY/ADD decision"):
+        run(orphan, orphan, orphan, orphan)
+
+
+def test_decision_without_an_order_belongs_in_no_trade() -> None:
+    idle = DecisionAnswer(
+        decisions=[DecisionItem(ticker=WEAK, action="TRIM", target_weight=0.038,
+                                inference_refs=["I3"])],
+        no_trade=GOOD.no_trade,
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError, match="produces no order"):
+        run(idle, idle, idle, idle)
