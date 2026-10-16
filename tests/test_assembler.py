@@ -22,7 +22,7 @@ from dplan.assembler import (
 from dplan.models import SCHEMA_VERSION, DPlan, dump_dplan, load_dplan, load_portfolio_context
 from dplan.validator import validate
 
-FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-27.json"
+FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-28.json"
 TAIPEI = ZoneInfo("Asia/Taipei")
 
 

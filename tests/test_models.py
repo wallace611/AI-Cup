@@ -60,7 +60,7 @@ def test_write_then_load_round_trip(tmp_path: Path) -> None:
     out = tmp_path / plan.filename
     write_dplan(plan, out)
     assert load_dplan(out) == plan
-    assert out.name == "D-Plan_TEAM_042_2026-10-27.json"
+    assert out.name == "D-Plan_TEAM_042_2026-10-28.json"
 
 
 def test_dump_keeps_required_null_and_drops_unset_optional() -> None:

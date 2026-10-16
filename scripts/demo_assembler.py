@@ -28,7 +28,7 @@ from dplan.orders import generate_orders
 from dplan.paths import REPO_ROOT
 from dplan.validator import validate
 
-context = load_portfolio_context(REPO_ROOT / "tests" / "fixtures" / "context_2026-10-27.json")
+context = load_portfolio_context(REPO_ROOT / "tests" / "fixtures" / "context_2026-10-28.json")
 
 # 1. What the stages hand over. Ids are whatever the LLM produced, I5 is cited by no decision,
 #    and the sources carry an internal field (raw_text) that must not reach the D-Plan.

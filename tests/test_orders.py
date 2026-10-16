@@ -10,7 +10,7 @@ from dplan.models import Decision, load_dplan, load_portfolio_context
 from dplan.orders import OrderGenerationError, generate_orders, target_shares
 from dplan.validator.formula import official_target_shares
 
-FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-27.json"
+FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-28.json"
 
 
 def decision(ticker: str, action: str, weight: float, decision_id: str = "D1") -> Decision:

@@ -220,29 +220,29 @@ def test_cash_range_equal_bounds_passes(raw_042: dict[str, Any]) -> None:
 
 
 def test_source_fetched_after_run_completed(raw_042: dict[str, Any]) -> None:
-    raw = mutated(raw_042, sources__4__fetched_at="2026-10-27T08:00:00+08:00")
+    raw = mutated(raw_042, sources__4__fetched_at="2026-10-28T08:00:00+08:00")
     report = validate(raw)
     assert rule_ids(report) == {"TIME_LOOKAHEAD"}
     assert report.findings[0].location == "$.sources[4].fetched_at"
 
 
 def test_content_as_of_after_run_completed(raw_042: dict[str, Any]) -> None:
-    raw = mutated(raw_042, sources__0__content_as_of="2026-10-27T07:52:37+08:00")
+    raw = mutated(raw_042, sources__0__content_as_of="2026-10-28T07:52:37+08:00")
     assert rule_ids(validate(raw)) == {"TIME_LOOKAHEAD"}
 
 
 def test_content_as_of_equal_to_run_completed_passes(raw_042: dict[str, Any]) -> None:
-    raw = mutated(raw_042, sources__0__content_as_of="2026-10-27T07:52:36+08:00")
+    raw = mutated(raw_042, sources__0__content_as_of="2026-10-28T07:52:36+08:00")
     assert validate(raw).clean
 
 
 def test_run_started_after_completed(raw_042: dict[str, Any]) -> None:
-    raw = mutated(raw_042, agent_metadata__run_started_at="2026-10-27T08:00:00+08:00")
+    raw = mutated(raw_042, agent_metadata__run_started_at="2026-10-28T08:00:00+08:00")
     assert rule_ids(validate(raw)) == {"TIME_LOOKAHEAD"}
 
 
 def test_malformed_source_time_does_not_crash(raw_042: dict[str, Any]) -> None:
-    raw = mutated(raw_042, sources__0__content_as_of="2026-10-27T09:00:00")
+    raw = mutated(raw_042, sources__0__content_as_of="2026-10-28T09:00:00")
     assert rule_ids(validate(raw)) == {"SCHEMA"}
 
 
@@ -250,12 +250,12 @@ def test_malformed_source_time_does_not_crash(raw_042: dict[str, Any]) -> None:
 
 
 def test_filename_mismatch(raw_042: dict[str, Any]) -> None:
-    report = validate(raw_042, filename="D-Plan_TEAM_042_2026-10-28.json")
+    report = validate(raw_042, filename="D-Plan_TEAM_042_2026-10-29.json")
     assert rule_ids(report) == {"FILENAME"}
 
 
 def test_filename_match(raw_042: dict[str, Any]) -> None:
-    assert validate(raw_042, filename="D-Plan_TEAM_042_2026-10-27.json").clean
+    assert validate(raw_042, filename="D-Plan_TEAM_042_2026-10-28.json").clean
 
 
 def test_skip_rules() -> None:

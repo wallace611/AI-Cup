@@ -8,7 +8,7 @@ from dplan.orders import generate_orders, target_shares
 from dplan.paths import REPO_ROOT
 
 # 1. The portfolio after T-1: NAV 102,000,000; holds 2330 x 17,000 at 1480, ...
-context = load_portfolio_context(REPO_ROOT / "tests" / "fixtures" / "context_2026-10-27.json")
+context = load_portfolio_context(REPO_ROOT / "tests" / "fixtures" / "context_2026-10-28.json")
 
 # 2. The formula alone: floor(weight x NAV / close / 1000) x 1000.
 print("2330 at 23% ->", target_shares(0.23, context.prev_nav, context.prev_close["2330"]), "shares")

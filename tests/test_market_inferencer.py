@@ -160,16 +160,16 @@ def test_portfolio_text_lists_holdings_by_weight() -> None:
 
 def test_recent_plans_are_read_from_dated_run_folders(tmp_path: Path) -> None:
     plan = load_dplan(TEAM_042)
-    for folder in ("2026-10-27", "demo"):
+    for folder in ("2026-10-28", "demo"):
         (tmp_path / folder).mkdir()
-    write_dplan(plan, tmp_path / "2026-10-27" / plan.filename)
+    write_dplan(plan, tmp_path / "2026-10-28" / plan.filename)
     write_dplan(plan, tmp_path / "demo" / plan.filename)  # not a date: ignored
 
-    assert recent_plans(date(2026, 10, 27), runs_dir=tmp_path) == []  # only earlier days
-    found = recent_plans(date(2026, 10, 28), runs_dir=tmp_path)
+    assert recent_plans(date(2026, 10, 28), runs_dir=tmp_path) == []  # only earlier days
+    found = recent_plans(date(2026, 10, 29), runs_dir=tmp_path)
     assert len(found) == 1
     text = history_text(found)
-    assert text.startswith("2026-10-27: regime neutral")
+    assert text.startswith("2026-10-28: regime neutral")
     assert "TRIM 2330 -> 23.0%" in text
     assert history_text([]) == "None: this is our first trading day."
 

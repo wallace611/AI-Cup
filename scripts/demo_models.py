@@ -9,7 +9,7 @@ from dplan.models import Decision, load_dplan, load_universe, write_dplan
 from dplan.paths import REPO_ROOT
 
 # 1. Read a D-Plan file into a DPlan object (a wrong format raises ValidationError).
-plan = load_dplan(REPO_ROOT / "tests" / "fixtures" / "D-Plan_TEAM_042_2026-10-27.json")
+plan = load_dplan(REPO_ROOT / "tests" / "fixtures" / "D-Plan_TEAM_042_2026-10-28.json")
 
 # 2. Every layer is a typed attribute.
 print("file name:", plan.filename)

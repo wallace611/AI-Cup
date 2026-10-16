@@ -106,11 +106,12 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 | `--initial` | 賽前試跑：當作全現金開局，不需要 DataPack |
 | `--from-stage <階段>` | 從某一步重跑：`context` / `analysis` / `decision` / `assemble` |
 
-**賽前試跑：** `python scripts/dry_run.py`（可加 `--day1 2026-10-14`）會用真實行情、真實模型連跑兩天：
+**賽前試跑：** `python scripts/dry_run.py --day1 2026-09-15 --days 5` 會用真實行情、真實模型連跑指定的天數（預設從 10/15 起跑 2 天）：
 - 第 1 天：全現金建倉。
-- 第 2 天：把第 1 天的委託用真實成交均價結算，模擬一份 DataPack 再接著跑。
+- 每一天的委託都用**該交易日的真實成交均價**結算（含手續費、證交稅），再模擬一份 DataPack 給下一天接著跑。最後一天也照樣結算。
+- 跑完會印出總結：每天的市場判斷、委託筆數、收盤後淨值、當日報酬、現金比、持股檔數，以及總報酬和同期 150 檔等權平均的比較、總 token 用量。中途某天失敗時，會停在那天，總結只列出已完成的天數。
 
-跑完兩天之後，還會測一輪 edge case，例如休市日、DataPack 未結算或日期錯誤、缺檔案、手改 D-Plan。sources 和 observations 由行情自動產生，結果寫在 `runs/dryrun/`。
+sources 和 observations 由行情自動產生，結果寫在 `runs/dryrun/`。最後一天的成交均價要等那天收盤後才有，所以最後一天不能是今天以後的日子。
 
 **試跑過去日期時會跳過還沒掛牌的股票：** `dry_run.py` 會傳 `allow_unlisted=True`。股票池裡那天還不在交易所資料裡的股票（例如 3718 中光電投控在 9 月前還是 5371），會當成沒有行情、不能買，並印出 `UserWarning`。正式執行 `python -m dplan.pipeline` 不會這樣做，遇到一律報錯。
 

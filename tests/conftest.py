@@ -8,8 +8,8 @@ import pytest
 from dplan.models import PortfolioContext, load_universe
 
 FIXTURES = Path(__file__).parent / "fixtures"
-TEAM_042 = FIXTURES / "D-Plan_TEAM_042_2026-10-27.json"
-TEAM_043 = FIXTURES / "D-Plan_TEAM_043_2026-10-27.json"
+TEAM_042 = FIXTURES / "D-Plan_TEAM_042_2026-10-28.json"
+TEAM_043 = FIXTURES / "D-Plan_TEAM_043_2026-10-28.json"
 
 
 def read_json(path: Path) -> dict[str, Any]:

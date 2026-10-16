@@ -29,6 +29,24 @@ result.constraints.simulation.cash_pct           # 預估委託後現金比
 result.llm_calls                                 # 每次呼叫，含被退回的
 ```
 
+## 淨買進額度（程式先算好給 LLM）
+
+LLM 很不會把「目標權重」換算成「委託後現金剩多少」，所以程式依 posture 和目前現金，先算出今天**淨買進（買進金額 − 賣出金額）**允許的範圍，直接寫進提示詞（`net_flow_budget`）：
+
+| 意圖 | 下限 | 上限 |
+|---|---|---|
+| `increase` | 大於 0 | 現金 − 區間下限 − 0.1% 手續費緩衝 |
+| `reduce` | 現金 − 區間上限 | 0 與「現金 − 區間下限 − 緩衝」取較小者 |
+| `hold` | 「現金 − 區間上限」與 −2% NAV 取較大者 | 「現金 − 區間下限 − 緩衝」與 +2% NAV 取較小者 |
+
+例如現金 7.21%、`increase`、區間 5–12%：淨買進只能在 0 到 +2.11% NAV 之間。
+
+如果因為現金或方向被退回，回饋會多一行 `[BUDGET]`，直接寫出差多少：
+
+```
+[BUDGET] your trades buy +23.63% of NAV net (+237,433,500 NTD); allowed +0.00% to +3.28%: cut about 20.35% of NAV of buying
+```
+
 ## 重試時 LLM 會看到什麼
 
 ```

@@ -19,10 +19,12 @@ from dplan.llm import LLMCall, LLMClient
 from dplan.llm.checked import Rejection, ask_checked
 from dplan.market_data import previous_trading_day
 from dplan.market_inferencer import MarketAnalysis, market_view_text
-from dplan.models import Decision, NoTradeDecision, PortfolioContext, Universe
+from dplan.models import Decision, NoTradeDecision, PortfolioContext, Posture, Universe
 from dplan.prompts import render_prompt
 
 MAX_RETRIES = 3
+FEE_BUFFER_PCT = 0.001  # NAV share kept aside for fees and tax when sizing the net-buying budget
+FLOW_RULES = {"CASH_TARGET", "CASH_LIMIT", "POSTURE_DIRECTION"}  # answered with a [BUDGET] hint
 
 # --- What the model is asked to return ---------------------------------------------------------
 
@@ -79,6 +81,75 @@ class DecisionResult(BaseModel):
     constraints: ConstraintResult  # proposal (decisions, no_trade, orders), report, simulation
     llm_calls: list[LLMCall]
     rejected: list[Rejection] = []  # answers sent back before this one passed
+
+
+# --- Net-buying budget -------------------------------------------------------------------------
+
+
+def net_flow_budget(
+    context: PortfolioContext, posture: Posture, limits: Limits = INTERNAL_LIMITS
+) -> tuple[float, float]:
+    """(least, most) net buying in NTD (buys - sells at the T-1 closes) that honours the posture.
+
+    The model is bad at turning target weights into cash, so code gives it this range up front:
+    cash after the trades must land in the declared range (with a small fee buffer), and the
+    sign must match the intent (increase > 0, reduce < 0, hold within the tolerance).
+    If least > most, no trade can satisfy the posture.
+    """
+    nav, cash = context.prev_nav, context.cash
+    low, high = posture.target_cash_pct_range
+    most = cash - low * nav - FEE_BUFFER_PCT * nav  # buying more would push cash below `low`
+    least = cash - high * nav  # buying less would leave cash above `high`
+    if posture.net_exposure_intent == "increase":
+        least = max(least, 0.0)
+    elif posture.net_exposure_intent == "reduce":
+        most = min(most, 0.0)
+    else:
+        tolerance = limits.hold_tolerance_pct * nav
+        least, most = max(least, -tolerance), min(most, tolerance)
+    return least, most
+
+
+def _budget_text(context: PortfolioContext, posture: Posture, limits: Limits) -> str:
+    least, most = net_flow_budget(context, posture, limits)
+    nav = context.prev_nav
+    if least > most:
+        return (
+            "None: no net flow satisfies both the cash range and the intent today. Trade as "
+            "little as possible; the answer will be sent back with the details."
+        )
+    above = "more than 0" if posture.net_exposure_intent == "increase" and least == 0 else (
+        f"{least / nav:+.2%} of NAV ({least:+,.0f} NTD)"
+    )  # fmt: skip
+    return (
+        f"Net buying = total bought - total sold, priced at the previous close.\n"
+        f"It must be at least {above} and at most {most / nav:+.2%} of NAV ({most:+,.0f} NTD).\n"
+        "Estimate it before answering: net buying = sum over decisions of "
+        "(target_weight - current weight) x NAV. Shares are rounded down, so it comes out a "
+        "little lower than this estimate."
+    )
+
+
+def _budget_feedback(
+    net_buy: float, context: PortfolioContext, posture: Posture, limits: Limits
+) -> str:
+    """How far the answer's net buying is from the budget, in numbers the model can act on."""
+    least, most = net_flow_budget(context, posture, limits)
+    nav = context.prev_nav
+    if net_buy > most:
+        advice = (
+            f"cut about {(net_buy - most) / nav:.2%} of NAV of buying "
+            "(smaller BUY/ADD, or more TRIM/SELL_ALL)"
+        )
+    elif net_buy < least or (posture.net_exposure_intent == "increase" and net_buy <= 0):
+        gap = max(least - net_buy, 0.0) + 0.001 * nav
+        advice = f"add about {gap / nav:.2%} of NAV of buying (larger BUY/ADD, or fewer sells)"
+    else:
+        advice = "the net flow is inside the budget; leave a little more cash for fees"
+    return (
+        f"[BUDGET] your trades buy {net_buy / nav:+.2%} of NAV net ({net_buy:+,.0f} NTD); "
+        f"allowed {least / nav:+.2%} to {most / nav:+.2%}: {advice}"
+    )
 
 
 # --- Conversion and checks ---------------------------------------------------------------------
@@ -169,6 +240,12 @@ def evaluate(
     )
     problems = _citation_problems(decisions, no_trade, analysis.inference_tickers)
     problems += [f"[{f.rule_id}] {f.message}" for f in result.report.blocking()]
+    if result.simulation and FLOW_RULES & {f.rule_id for f in result.report.blocking()}:
+        problems.append(
+            _budget_feedback(
+                result.simulation.net_buy, context, analysis.market_view.posture, limits
+            )
+        )
     ordered = {o.decision_ref for o in result.proposal.orders}
     problems += [
         f"{d.decision_id} {d.action} {d.ticker} produces no order at target_weight "
@@ -256,6 +333,7 @@ def decide(
         max_weight_tsmc=f"{limits.max_weight_tsmc:.0%}",
         hold_tolerance=f"{limits.hold_tolerance_pct:.0%}",
         drift=_drift_text(drift_days or {}, context, limits),
+        budget=_budget_text(context, analysis.market_view.posture, limits),
     )
     checked: dict[str, ConstraintResult | None] = {}
 

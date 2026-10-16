@@ -8,7 +8,7 @@ from dplan.models import Order, load_portfolio_context
 from dplan.paths import REPO_ROOT
 
 # 1. The portfolio after T-1 and the orders to apply.
-context = load_portfolio_context(REPO_ROOT / "tests" / "fixtures" / "context_2026-10-27.json")
+context = load_portfolio_context(REPO_ROOT / "tests" / "fixtures" / "context_2026-10-28.json")
 orders = [
     Order(ticker="2330", side="SELL", shares=2000, decision_ref="D1"),
     Order(ticker="2454", side="BUY", shares=4000, decision_ref="D2"),

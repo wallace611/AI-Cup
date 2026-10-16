@@ -15,6 +15,9 @@ $holdings
 The organizer warns if a stock stays over its cap for more than 5 trading days.
 $drift
 
+## Your net-buying budget today (computed for you from the posture and today's cash)
+$budget
+
 ## Inferences you may cite
 $inferences
 
@@ -36,12 +39,10 @@ $inferences
 - Only stocks named in the inferences may be traded.
 - After the trades: $min_holdings to $max_holdings stocks held; each stock at most $max_weight
   of NAV (2330 at most $max_weight_tsmc).
-- Cash after the trades must be within $cash_low to $cash_high of NAV. Estimate it as
-  today's cash + sum over decisions of (current weight - target_weight), minus about 0.15% of
-  every amount traded (0.45% for sells). The formula rounds shares down, which leaves a little
-  extra cash.
-- Net flow must match net_exposure_intent: increase = buy more than sell; reduce = sell more
-  than buy; hold = |buy - sell| at most $hold_tolerance of NAV.
+- Stay within the net-buying budget above. It already combines the two rules behind it: cash
+  after the trades within $cash_low to $cash_high of NAV, and net flow matching
+  net_exposure_intent (increase = buy more than sell; reduce = sell more than buy; hold =
+  |buy - sell| at most $hold_tolerance of NAV).
 
 ## Guidance
 - Every round trip costs about 0.585%. Skip changes smaller than about 0.5% of NAV: leave those

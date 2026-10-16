@@ -4,7 +4,7 @@ import pytest
 
 from conftest import HELD, NEW, make_context
 from dplan.briefing import load_strategy
-from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem, decide
+from dplan.decision import DecisionAnswer, DecisionItem, NoTradeItem, decide, net_flow_budget
 from dplan.llm import LLMResponseError
 from dplan.llm.checked import AnswerRejectedError
 from dplan.llm.fake import FakeLLMClient
@@ -148,3 +148,42 @@ def test_decision_tickers_are_an_enum_of_the_universe() -> None:
     )  # fmt: skip
     with pytest.raises(LLMResponseError, match="9999"):
         run(outside)
+
+
+# --- Net-buying budget -------------------------------------------------------------------------
+
+
+def posture(intent: str, low: float, high: float) -> Posture:
+    return Posture(net_exposure_intent=intent, target_cash_pct_range=(low, high))
+
+
+def test_budget_follows_cash_range_and_intent() -> None:
+    nav = 1_000_000_000
+    # The 2026-06-18 dry-run case: cash 7.21%, increase, cash must end within 5%-12%.
+    context = make_context(cash=72_100_000)
+    least, most = net_flow_budget(context, posture("increase", 0.05, 0.12))
+    assert least == 0  # increase: some net buying
+    assert most == pytest.approx(0.0211 * nav)  # 7.21% - 5% - 0.1% fee buffer
+    # reduce: net selling, at least enough to lift cash from 7.21% to 10% (plus the buffer).
+    least, most = net_flow_budget(context, posture("reduce", 0.10, 0.15))
+    assert (least, most) == (pytest.approx(-0.0779 * nav), pytest.approx(-0.0289 * nav))
+    # hold: within +-2% of NAV.
+    least, most = net_flow_budget(make_context(), posture("hold", 0.0, 0.25))
+    assert (least, most) == (pytest.approx(-0.02 * nav), pytest.approx(0.02 * nav))
+
+
+def test_prompt_states_the_budget() -> None:
+    _, client = run(GOOD)
+    assert "Net buying = total bought - total sold" in client.prompts[0]
+    assert "at most +1.90% of NAV" in client.prompts[0]  # cash 5%, floor 3%, 0.1% buffer
+
+
+def test_cash_violation_comes_back_with_how_much_to_cut() -> None:
+    greedy = GOOD.model_copy(
+        update={"decisions": [GOOD.decisions[0], GOOD.decisions[1].model_copy(
+            update={"target_weight": 0.09})]}
+    )  # fmt: skip
+    with pytest.raises(AnswerRejectedError) as caught:
+        run(greedy, greedy, greedy, greedy)
+    [hint] = [p for p in caught.value.problems if p.startswith("[BUDGET]")]
+    assert "allowed -2.00% to +1.90%: cut about" in hint

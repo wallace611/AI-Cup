@@ -20,7 +20,7 @@ from dplan.models import load_dplan, write_dplan, dump_dplan
 
 plan = load_dplan(path)        # 讀檔；格式不對會拋出 ValidationError
 plan.decisions[0].ticker       # "2330"
-plan.filename                  # "D-Plan_TEAM_042_2026-10-27.json"
+plan.filename                  # "D-Plan_TEAM_042_2026-10-28.json"
 plan.source_ids                # ["S1", "S2", ...]
 
 write_dplan(plan, out_path)    # 寫檔（UTF-8）

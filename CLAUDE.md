@@ -58,8 +58,8 @@ decisions. Keep every run's artifacts under `runs/` as evidence that the agent d
 | `docs/rules/玉山挑戰賽_投資組合及交易標的_150檔清單_v1.pdf` | Tradable universe (100 TWSE + 50 TPEx) |
 | `docs/rules/玉山挑戰賽_主動型ETF列表_v1.pdf` | Active ETFs used as Active Share benchmarks (list as of 2026-09-11) |
 | `docs/rules/玉山挑戰賽_ETF投資策略說明文件_AI瓶頸動能_完成版.docx` | Our ETF strategy document (source of `config/etf_strategy.yaml`) |
-| `tests/fixtures/D-Plan_TEAM_042_2026-10-27.json` | Positive example (must validate) |
-| `tests/fixtures/D-Plan_TEAM_043_2026-10-27.json` | Negative example (must be rejected / warned) |
+| `tests/fixtures/D-Plan_TEAM_042_2026-10-28.json` | Positive example (must validate) |
+| `tests/fixtures/D-Plan_TEAM_043_2026-10-28.json` | Negative example (must be rejected / warned) |
 | `config/etf_strategy.yaml` | Our submitted ETF strategy document (name, theme, philosophy) |
 
 If code and these documents disagree, the documents win. Never add fields that are not in the schema.
@@ -208,6 +208,9 @@ and `content_as_of` / `fetched_at` (for the look-ahead check).
 - The model answers per ticker and never sees or writes ids: code assigns D1.., maps
   `funding_for` tickers to ids, checks that each decision cites an inference about its stock,
   and rejects decisions that produce no order.
+- Code computes the allowed net buying (buys − sells) from today's cash, the declared cash range
+  and the intent, and states it in the prompt; a cash or direction violation comes back with a
+  `[BUDGET]` line saying how much to cut or add (`net_flow_budget`).
 
 ### 6.5 ConstraintChecker [code]
 
@@ -354,7 +357,7 @@ python -m dplan.llm --ping                # one structured call with the configu
 python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (nothing is submitted)
 python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
 python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from a stage
-python scripts/dry_run.py                 # two real-data days + edge cases, in runs/dryrun/
+python scripts/dry_run.py --days 5         # real-data days, settled, then a summary (runs/dryrun/)
 ```
 
 ---

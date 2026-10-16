@@ -21,7 +21,7 @@
 
 ```powershell
 python -m dplan.validator 某檔.json
-python -m dplan.validator runs\demo\*.json --context runs\demo\context_2026-10-27.json
+python -m dplan.validator tests\fixtures\D-Plan_*.json --context tests\fixtures\context_2026-10-28.json
 python -m dplan.validator 某檔.json --skip HOLDING_COUNT     # 跳過某條規則
 ```
 

@@ -1,6 +1,6 @@
 """Portfolio-level Validator rules (need the T-1 portfolio context).
 
-Fixture tests use tests/fixtures/context_2026-10-27.json, derived from the organizer's notes:
+Fixture tests use tests/fixtures/context_2026-10-28.json, derived from the organizer's notes:
 prev NAV 102,000,000 and cash 6,475,000 reproduce TEAM_043's "net buy +2.65M, cash 3.75%"
 and make TEAM_042's funding_for gap real. 2317/2412 share counts and prices are illustrative.
 The fixtures are excerpts (3 holdings), so HOLDING_COUNT is skipped for them.
@@ -21,7 +21,7 @@ from dplan.core.simulate import MissingPriceError
 from dplan.models import PortfolioContext, load_portfolio_context
 from dplan.validator import ValidationReport, validate, validate_file
 
-FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-27.json"
+FIXTURE_CONTEXT = Path(__file__).parent / "fixtures" / "context_2026-10-28.json"
 
 # --- Fixtures ----------------------------------------------------------------------------------
 
