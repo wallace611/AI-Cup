@@ -1,16 +1,19 @@
 # Our own package (src/dplan), editable so `python -m dplan...` works from anywhere
 -e .
 
+# Lower bounds are the versions this code was tested with: an older install would not be
+# upgraded by pip and could lack features we use (e.g. google-genai's thinking config).
+
 # Runtime
-pydantic>=2
-jsonschema[format]
-pyyaml
-httpx
+pydantic>=2.14
+jsonschema[format]>=4.26
+pyyaml>=6.0
+httpx>=0.28
 tzdata          # required on Windows for ZoneInfo("Asia/Taipei")
 
 # Dev
-pytest
-ruff
+pytest>=9.1
+ruff>=0.17
 
 # LLM providers
-google-genai
+google-genai>=2.30   # response_json_schema, ThinkingConfig(thinking_budget)
