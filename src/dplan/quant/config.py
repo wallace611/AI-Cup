@@ -6,7 +6,7 @@ must be non-negative and sum to 1; an invalid file is an error, never silently n
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +14,10 @@ from dplan.paths import REPO_ROOT
 
 QUANT_CONFIG_DIR = REPO_ROOT / "config" / "quant"
 BUY_CONFIG_PATH = QUANT_CONFIG_DIR / "buy_module_config.json"
+HOLD_CONFIG_PATH = QUANT_CONFIG_DIR / "hold_module_config.json"
 
 _TOLERANCE = 1e-9
+_SCALAR_WEIGHTS = {"overheat_penalty"}  # single non-negative coefficients, not weight groups
 
 
 class QuantConfigError(Exception):
@@ -23,25 +25,29 @@ class QuantConfigError(Exception):
 
 
 @dataclass(frozen=True)
-class BuyConfig:
+class ModuleConfig:
     version: str
     weights: dict[str, Any]
-    windows: dict[str, int]
-    parameters: dict[str, float]
+    parameters: dict[str, Any]
     sha256: str  # of the file as read, kept with every run's output
+    windows: dict[str, int] = field(default_factory=dict)
 
-    def w(self, group: str) -> dict[str, float]:
+    def w(self, group: str) -> Any:
         return self.weights[group]
 
-    def p(self, name: str) -> float:
+    def p(self, name: str) -> Any:
         return self.parameters[name]
+
+
+BuyConfig = ModuleConfig
+HoldConfig = ModuleConfig
 
 
 def _check_weights(weights: dict[str, Any], path: Path) -> None:
     for name, group in weights.items():
-        if name == "overheat_penalty":
+        if name in _SCALAR_WEIGHTS:
             if group < 0:
-                raise QuantConfigError(f"{path.name}: overheat_penalty must be >= 0")
+                raise QuantConfigError(f"{path.name}: {name} must be >= 0")
             continue
         if any(v < 0 for v in group.values()):
             raise QuantConfigError(f"{path.name}: weights.{name} has a negative weight")
@@ -51,20 +57,25 @@ def _check_weights(weights: dict[str, Any], path: Path) -> None:
             )
 
 
-def load_buy_config(path: Path = BUY_CONFIG_PATH) -> BuyConfig:
+def _load(path: Path, required: tuple[str, ...]) -> tuple[dict[str, Any], str]:
     raw = path.read_bytes()
     data = json.loads(raw.decode("utf-8"))
-    for key in ("version", "weights", "windows", "parameters"):
+    for key in required:
         if key not in data:
             raise QuantConfigError(f"{path.name}: missing {key!r}")
-    _check_weights(data["weights"], path)
+    if "weights" in data:
+        _check_weights(data["weights"], path)
+    return data, hashlib.sha256(raw).hexdigest()
+
+
+def load_buy_config(path: Path = BUY_CONFIG_PATH) -> ModuleConfig:
+    data, sha = _load(path, ("version", "weights", "windows", "parameters"))
     windows = data["windows"]
     if windows["train_gap"] != windows["long"]:
         raise QuantConfigError(f"{path.name}: windows.train_gap must equal windows.long")
-    return BuyConfig(
-        version=data["version"],
-        weights=data["weights"],
-        windows=windows,
-        parameters=data["parameters"],
-        sha256=hashlib.sha256(raw).hexdigest(),
-    )
+    return ModuleConfig(data["version"], data["weights"], data["parameters"], sha, windows)
+
+
+def load_hold_config(path: Path = HOLD_CONFIG_PATH) -> ModuleConfig:
+    data, sha = _load(path, ("version", "weights", "parameters"))
+    return ModuleConfig(data["version"], data["weights"], data["parameters"], sha)

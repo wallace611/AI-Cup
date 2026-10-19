@@ -1,0 +1,26 @@
+{
+  "version": "HOLD-v1.0-EXCEL106",
+  "base_config": "buy_module_config.json",
+  "weights": {
+    "hold": {"momentum": 0.35, "trend": 0.30, "sector": 0.20, "flow": 0.10, "revenue": 0.05},
+    "trend": {"ma_distance": 0.60, "ma_slope": 0.40}
+  },
+  "parameters": {
+    "ma_window": 20,
+    "atr_window": 20,
+    "slope_window": 5,
+    "peak_window": 20,
+    "trend_distance_scale_atr": 2,
+    "healthy_score_min": 0.05,
+    "weak_score_max": -0.10,
+    "healthy_ma_buffer_atr": 0.5,
+    "grace_days": 3,
+    "recovery_days": 2,
+    "hard_ma_break_atr": 2,
+    "hard_peak_pullback_atr": 3,
+    "ordinary_stock_cap": 0.10,
+    "tsmc_cap": 0.25,
+    "weight_tolerance": 0.00001,
+    "price_tolerance": 0.000001
+  }
+}
