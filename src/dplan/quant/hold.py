@@ -25,11 +25,12 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
+from dplan.core.limits import OFFICIAL_LIMITS
 from dplan.datapack import DataPack
 from dplan.quant.config import ModuleConfig
-from dplan.quant.data import TejData
+from dplan.quant.data import TejData, snapshot_id
 from dplan.quant.pool import ResearchPool
-from dplan.quant.state import Continuity, ModuleState, continuity
+from dplan.quant.state import Continuity, ModuleState, continuity, pack_sha256
 
 HOLD = "HOLD"
 HOLD_GRACE = "HOLD_GRACE"
@@ -179,7 +180,7 @@ def _ledger_rows(pack: DataPack, raw_close: pd.Series, cfg: ModuleConfig) -> pd.
             if tej is None or pd.isna(tej) or abs(tej - h.close_price) > p["price_tolerance"]:
                 notes.append(f"official close {h.close_price} != TEJ {tej}")
         weight = h.tradable_weight if h.tradable_weight is not None else np.nan
-        cap = p["tsmc_cap"] if h.code == "2330" else p["ordinary_stock_cap"]
+        cap = OFFICIAL_LIMITS.weight_cap(h.code)
         rows.append(
             {
                 "code": h.code,
@@ -217,6 +218,8 @@ def compute_hold(
         "trade_date": trade_date.isoformat(),
         "config_version": cfg.version,
         "config_sha256": cfg.sha256,
+        "datapack_sha256": pack_sha256(pack),
+        "data_snapshot": snapshot_id(data),
     }
     if "prev_settlement" in pack.missing or pack.holdings is None or pack.account is None:
         # Holdings unknown: nothing is judged healthy, the last valid state stays the base.

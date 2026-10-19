@@ -21,11 +21,12 @@ from typing import Any
 import pandas as pd
 from pydantic import BaseModel, ConfigDict
 
+from dplan.core.limits import INTERNAL_LIMITS
 from dplan.datapack import DataPack
 from dplan.quant.basket import encode_weight, lots_down, precheck
 from dplan.quant.config import ModuleConfig
 from dplan.quant.hold import HoldResult
-from dplan.quant.state import Continuity, ModuleState, continuity
+from dplan.quant.state import Continuity, ModuleState, continuity, pack_sha256
 
 TRIM_CANDIDATE = "TRIM_CANDIDATE"
 TARGET_REACHED = "TARGET_REACHED"
@@ -38,6 +39,10 @@ REVIEW_POSITION_CHANGE = "REVIEW_POSITION_CHANGE"
 REVIEW_WEIGHT_ENCODING = "REVIEW_WEIGHT_ENCODING"
 REVIEW_UNIVERSE = "REVIEW_UNIVERSE"
 UNKNOWN = "UNKNOWN"
+
+
+class TrimError(Exception):
+    """The HOLD result and the DataPack do not belong together."""
 
 
 class TrimPosition(BaseModel):
@@ -180,7 +185,7 @@ def plan_position(
     # Overweight correction (§5): cap minus a buffer, independent of the strategy.
     cap = float(row["weight_cap"])
     if bool(row["over_weight"]) and ledger_ok:
-        cap_target = lots_down((cap - cfg.p("cap_buffer")) * nav / price)
+        cap_target = lots_down(INTERNAL_LIMITS.weight_cap(str(row.name)) * nav / price)
         out["cap_target_shares"] = cap_target
         targets.append(cap_target)
 
@@ -236,7 +241,10 @@ def compute_trim(
         "config_version": cfg.version,
         "config_sha256": cfg.sha256,
         "hold_ledger": hold.quality.get("ledger"),
+        "datapack_sha256": pack_sha256(pack),
     }
+    if hold.quality.get("datapack_sha256") != quality["datapack_sha256"]:
+        raise TrimError("the HOLD result was made from another DataPack")
     if not hold.state.usable or pack.account is None:
         kept = previous.positions if previous else {}
         state = TrimState(
@@ -265,7 +273,6 @@ def compute_trim(
     target = {c: int(s.loc[c, "proposed_target_shares"]) for c in s.index[s["candidate"]]}
     prices = {c: float(p) for c, p in s["official_close_price"].items() if pd.notna(p)}
     if len(prices) == len(current):
-        p = cfg.parameters
         check = precheck(
             current,
             target,
@@ -273,9 +280,9 @@ def compute_trim(
             cash=pack.account.cash,
             nav=pack.account.nav_tradable,
             caps={c: float(s.loc[c, "weight_cap"]) for c in current},
-            min_holdings=p["min_holdings"],
-            max_holdings=p["max_holdings"],
-            cash_max=p["cash_cap"],
+            min_holdings=INTERNAL_LIMITS.min_holdings,
+            max_holdings=INTERNAL_LIMITS.max_holdings,
+            cash_max=INTERNAL_LIMITS.max_cash_pct,
         )
         quality["basket"] = {
             "sell_amount": check.sell_amount,

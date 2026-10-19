@@ -8,6 +8,7 @@ uses the same previous state, so it gives the same answer).
 The trading-day index is the dates of the TEJ data (spec: "交易日索引來自輸入日資料的日期").
 """
 
+import hashlib
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
@@ -68,6 +69,12 @@ def continuity(
         ((index > pd.Timestamp(previous.as_of_date)) & (index <= pd.Timestamp(as_of))).sum()
     )
     return ("CONTINUOUS" if elapsed == 1 else "GAP"), elapsed
+
+
+def pack_sha256(pack: BaseModel) -> str:
+    """Fingerprint of a DataPack, kept in each module's quality so one day's modules can be
+    checked to have read the same download."""
+    return hashlib.sha256(pack.model_dump_json().encode("utf-8")).hexdigest()
 
 
 def save_state(state: ModuleState, path: Path) -> None:

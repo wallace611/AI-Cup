@@ -14,12 +14,6 @@
     "recovery_days": 2,
     "lot_size": 1000,
     "min_retained_lots": 1,
-    "cap_buffer": 0.005,
-    "commission_rate": 0.001425,
-    "tax_rate": 0.003,
-    "cash_cap": 0.25,
-    "min_holdings": 20,
-    "max_holdings": 30,
     "weight_tolerance": 0.00001,
     "money_tolerance": 2
   }

@@ -220,9 +220,9 @@ Simulate the portfolio after orders using T-1 closing prices, then check:
 
 | Rule | Limit | Internal buffer |
 |---|---|---|
-| Number of holdings | 20 to 30 | 21 to 29 |
-| Single stock weight | 10% (2330: 25%) | 9% (2330: 24%) |
-| Cash ratio | 0% to 25% | 2% to 22% |
+| Number of holdings | 20 to 30 | 20 to 30 |
+| Single stock weight | 10% (2330: 25%) | 9.5% (2330: 24.5%) |
+| Cash ratio | 0% to 25% | 2% to 25% |
 | Tickers | must be in the 150 universe | none |
 | Sell shares | must be ≤ shares held | none |
 | Posture `increase` | net buy > 0 | none |

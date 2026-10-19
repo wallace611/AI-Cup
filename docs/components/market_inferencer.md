@@ -12,8 +12,8 @@
 | 檢查 | 例子 |
 |---|---|
 | 引用的 obs_id 存在 | `basis_refs cites ['O9'], which are not in the observations` |
-| 現金區間在內部限制 2–22% 之內、下限 ≤ 上限 | `cash range [0.0, 0.25] must lie within [0.02, 0.22]` |
-| 現金超過 22%（例如第一天全現金）時意圖必須是 increase | `the intent must be increase` |
+| 現金區間在內部限制 2–25% 之內、下限 ≤ 上限 | `cash range [0.0, 0.25] must lie within [0.02, 0.25]` |
+| 現金超過 25%（例如第一天全現金）時意圖必須是 increase | `the intent must be increase` |
 | 每檔持股都至少被一條推論涵蓋 | `holdings ['2317'] are not covered by any inference` |
 
 ## 怎麼用

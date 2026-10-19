@@ -18,8 +18,6 @@
     "recovery_days": 2,
     "hard_ma_break_atr": 2,
     "hard_peak_pullback_atr": 3,
-    "ordinary_stock_cap": 0.10,
-    "tsmc_cap": 0.25,
     "weight_tolerance": 0.00001,
     "price_tolerance": 0.000001
   }

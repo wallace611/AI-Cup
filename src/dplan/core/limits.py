@@ -32,15 +32,18 @@ OFFICIAL_LIMITS = Limits(
     hold_tolerance_pct=0.02,
 )
 
-# Internal buffers (CLAUDE.md §6.5). Fills happen at T-day VWAP, not at the T-1 close used
-# here, so we keep a margin. Used by the ConstraintChecker.
+# Internal limits (CLAUDE.md §6.5), the one set every planning module uses: the ConstraintChecker,
+# and the quant modules (TRIM cuts an overweight stock to its internal cap, SWAP never buys above
+# it, every batch keeps at least 2% cash). Share counts are exact, so the holding count needs no
+# margin; weights move with the T-day VWAP fills, so the caps keep 0.5%. The cash ceiling is the
+# official one: SWAP aims at 15% and tops a plan up to 22% at most (compliance_cash_ratio).
 INTERNAL_LIMITS = Limits(
-    min_holdings=21,
-    max_holdings=29,
-    max_weight=0.09,
-    max_weight_tsmc=0.24,
+    min_holdings=20,
+    max_holdings=30,
+    max_weight=0.095,
+    max_weight_tsmc=0.245,
     min_cash_pct=0.02,
-    max_cash_pct=0.22,
+    max_cash_pct=0.25,
     hold_tolerance_pct=0.02,
 )
 

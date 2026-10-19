@@ -82,17 +82,18 @@ def test_compliant_add_passes_and_generates_the_order() -> None:
 
 
 def test_internal_weight_buffer_is_stricter_than_the_rule() -> None:
-    # 9.5% is legal (cap 10%) but above our 9% buffer.
+    # 9.7% is legal (cap 10%) but above our 9.5% buffer.
     context = make_context(cash=150_000_000)
-    result = run(context, [(HELD[0], "ADD", 0.095)], intent="increase", cash_range=(0.05, 0.20))
+    result = run(context, [(HELD[0], "ADD", 0.097)], intent="increase", cash_range=(0.05, 0.20))
     assert blocking_ids(result) == {"WEIGHT_LIMIT"}
-    assert "9.00% cap" in result.feedback()
+    assert "9.50% cap" in result.feedback()
 
 
-def test_internal_holding_buffer() -> None:
-    # 20 holdings is legal but below our 21 minimum.
-    context = make_context(holdings={t: 380_000 for t in HELD[:20]})
-    assert blocking_ids(run(context)) == {"HOLDING_COUNT"}
+def test_holding_count_limits() -> None:
+    # 20 holdings is the internal minimum too (share counts are exact); 19 is not allowed.
+    assert run(make_context(holdings={t: 380_000 for t in HELD[:20]})).passed
+    nineteen = make_context(holdings={t: 400_000 for t in HELD[:19]})
+    assert "HOLDING_COUNT" in blocking_ids(run(nineteen))
 
 
 def test_fees_can_push_cash_below_the_declared_floor() -> None:

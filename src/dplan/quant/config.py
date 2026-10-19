@@ -90,3 +90,27 @@ def load_trim_config(path: Path = TRIM_CONFIG_PATH) -> ModuleConfig:
     if fractions != sorted(fractions) or not all(0 < f < 1 for f in fractions):
         raise QuantConfigError(f"{path.name}: cumulative_fractions must rise within (0, 1)")
     return ModuleConfig(data["version"], data["weights"], data["parameters"], sha)
+
+
+SELL_CONFIG_PATH = QUANT_CONFIG_DIR / "sell_module_config.json"
+
+
+def load_sell_config(path: Path = SELL_CONFIG_PATH) -> ModuleConfig:
+    """SELL thresholds. The severity weights and portfolio limits come from the TRIM settings."""
+    data, sha = _load(path, ("version", "trim_config", "parameters"))
+    if data["trim_config"] != TRIM_CONFIG_PATH.name:
+        raise QuantConfigError(f"{path.name}: trim_config must be {TRIM_CONFIG_PATH.name}")
+    return ModuleConfig(data["version"], {}, data["parameters"], sha)
+
+
+SWAP_CONFIG_PATH = QUANT_CONFIG_DIR / "swap_module_config.json"
+
+
+def load_swap_config(path: Path = SWAP_CONFIG_PATH) -> ModuleConfig:
+    """SWAP limits and thresholds. This version accepts exactly one opportunity pair a day."""
+    data, sha = _load(path, ("version", "sell_config", "parameters"))
+    if data["sell_config"] != SELL_CONFIG_PATH.name:
+        raise QuantConfigError(f"{path.name}: sell_config must be {SELL_CONFIG_PATH.name}")
+    if data["parameters"]["max_opportunity_pairs"] != 1:
+        raise QuantConfigError(f"{path.name}: max_opportunity_pairs must be 1 in this version")
+    return ModuleConfig(data["version"], {}, data["parameters"], sha)

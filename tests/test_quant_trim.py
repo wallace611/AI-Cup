@@ -18,6 +18,7 @@ from dplan.quant.trim import (
     REVIEW_SELL,
     TARGET_REACHED,
     TRIM_CANDIDATE,
+    TrimError,
     TrimPosition,
     compute_trim,
     plan_position,
@@ -157,3 +158,11 @@ def test_trim_reads_hold_and_checks_the_batch() -> None:
     assert set(result.state.positions) == {"S00", "S01"}
     assert not result.signals["plan_ready"].any()  # 2 holdings: the batch is never compliant
     assert "NEEDS_REPLACEMENT" in result.signals["basket_status"].iloc[0]
+
+
+def test_hold_from_another_datapack_is_refused() -> None:
+    data, pool = synthetic()
+    h = hold(data, pool, make_pack(data, {"S00": 300_000}))
+    with pytest.raises(TrimError):
+        compute_trim(h, make_pack(data, {"S00": 200_000}), CFG, None,
+                     as_of=AS_OF, trade_date=TRADE, team_id="T", dates=data.dates)  # fmt: skip

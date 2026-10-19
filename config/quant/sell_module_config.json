@@ -1,0 +1,12 @@
+{
+  "version": "SELL-v1.0-EXCEL106",
+  "trim_config": "trim_module_config.json",
+  "parameters": {
+    "severe_score_min": 0.60,
+    "severe_confirm_days": 2,
+    "post_trim_confirm_days": 2,
+    "post_trim_score_max": 0.05,
+    "recovery_days": 2,
+    "lot_size": 1000
+  }
+}

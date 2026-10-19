@@ -5,6 +5,8 @@ python scripts/demo_quant_trim.py
 
 from datetime import date
 
+import pandas as pd
+
 from dplan.datapack import DataPack
 from dplan.quant.buy import compute_buy
 from dplan.quant.config import load_buy_config, load_hold_config, load_trim_config
@@ -13,6 +15,8 @@ from dplan.quant.hold import compute_hold
 from dplan.quant.pool import load_pool
 from dplan.quant.trim import compute_trim
 
+pd.set_option("display.width", 200)
+pd.set_option("display.max_columns", None)
 data, pool = load_tej(), load_pool()
 as_of, trade = date(2026, 10, 1), date(2026, 10, 2)
 

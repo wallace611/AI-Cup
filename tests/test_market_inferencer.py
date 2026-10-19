@@ -110,7 +110,7 @@ def test_stage_stops_after_its_last_attempt() -> None:
 
 def test_cash_range_must_respect_internal_limits() -> None:
     wide = VIEW.model_copy(update={"cash_pct_min": 0.0, "cash_pct_max": 0.25})
-    with pytest.raises(AnswerRejectedError, match=r"must lie within \[0.02, 0.22\]"):
+    with pytest.raises(AnswerRejectedError, match=r"must lie within \[0.02, 0.25\]"):
         run(FakeLLMClient([wide] * ATTEMPTS))
 
 
