@@ -21,7 +21,7 @@ buy = compute_buy(data, pool, load_buy_config(), as_of=as_of, trade_date=trade)
 # 2. The holdings come from the DataPack. (A real one is downloaded from the backend; this one
 #    holds 3 stocks at their 10/01 closes.)
 close = data.panel("close_raw", until=as_of).iloc[-1]
-shares = {"2330": 40_000, "2454": 20_000, "3037": 200_000}
+shares = {"2330": 40_000, "2454": 20_000, "3037": 87_000}
 pack = DataPack.model_validate({
     "schema_version": "3.0", "doc_type": "DataPack", "team_id": "TEAM_DEMO",
     "trade_date": trade.isoformat(), "as_of_date": as_of.isoformat(),

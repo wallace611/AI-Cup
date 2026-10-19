@@ -1,0 +1,26 @@
+{
+  "version": "TRIM-v1.0-EXCEL106",
+  "hold_config": "hold_module_config.json",
+  "weights": {
+    "severity": {"score": 0.35, "trend": 0.25, "momentum": 0.20, "sector": 0.10, "flow": 0.10}
+  },
+  "parameters": {
+    "hold_score_reference": 0.05,
+    "hold_score_scale": 0.55,
+    "trend_break_scale_atr": 2,
+    "momentum_scale": 2,
+    "severity_thresholds": [0.30, 0.60],
+    "cumulative_fractions": [0.25, 0.50, 0.75],
+    "recovery_days": 2,
+    "lot_size": 1000,
+    "min_retained_lots": 1,
+    "cap_buffer": 0.005,
+    "commission_rate": 0.001425,
+    "tax_rate": 0.003,
+    "cash_cap": 0.25,
+    "min_holdings": 20,
+    "max_holdings": 30,
+    "weight_tolerance": 0.00001,
+    "money_tolerance": 2
+  }
+}

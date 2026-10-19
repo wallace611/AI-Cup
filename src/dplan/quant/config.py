@@ -79,3 +79,14 @@ def load_buy_config(path: Path = BUY_CONFIG_PATH) -> ModuleConfig:
 def load_hold_config(path: Path = HOLD_CONFIG_PATH) -> ModuleConfig:
     data, sha = _load(path, ("version", "weights", "parameters"))
     return ModuleConfig(data["version"], data["weights"], data["parameters"], sha)
+
+
+TRIM_CONFIG_PATH = QUANT_CONFIG_DIR / "trim_module_config.json"
+
+
+def load_trim_config(path: Path = TRIM_CONFIG_PATH) -> ModuleConfig:
+    data, sha = _load(path, ("version", "weights", "parameters"))
+    fractions = data["parameters"]["cumulative_fractions"]
+    if fractions != sorted(fractions) or not all(0 < f < 1 for f in fractions):
+        raise QuantConfigError(f"{path.name}: cumulative_fractions must rise within (0, 1)")
+    return ModuleConfig(data["version"], data["weights"], data["parameters"], sha)
