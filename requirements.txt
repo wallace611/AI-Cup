@@ -10,6 +10,8 @@ jsonschema[format]>=4.26
 pyyaml>=6.0
 httpx>=0.28
 tzdata          # required on Windows for ZoneInfo("Asia/Taipei")
+numpy>=2.4       # quant models: factors, rankings, regressions
+pandas>=3.0
 
 # Dev
 pytest>=9.1

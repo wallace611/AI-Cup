@@ -7,6 +7,7 @@ __pycache__/
 
 # Per-day artifacts
 runs/
+data/tej/
 
 # Secrets
 .env

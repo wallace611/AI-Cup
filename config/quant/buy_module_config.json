@@ -1,0 +1,37 @@
+{
+  "version": "BUY-v2.0-EXCEL106",
+  "weights": {
+    "sector": {"rs20": 0.30, "acc5": 0.20, "heat": 0.20, "flow": 0.20, "breadth": 0.10},
+    "momentum": {"rm20": 0.60, "rm5": 0.40},
+    "trend": {"breakout": 0.40, "efficiency": 0.30, "up_down_amount": 0.30},
+    "flow": {"trust": 0.40, "foreign": 0.40, "persistence": 0.20},
+    "revenue": {"yoy3": 0.50, "growth_gap": 0.50},
+    "stock": {"momentum": 0.35, "trend": 0.25, "flow": 0.25, "revenue": 0.15},
+    "total": {"sector": 0.40, "stock": 0.60},
+    "overheat_penalty": 0.10
+  },
+  "windows": {
+    "short": 5,
+    "long": 20,
+    "heat_base": 20,
+    "train": 120,
+    "train_gap": 20,
+    "min_train": 60
+  },
+  "parameters": {
+    "shrinkage": 5,
+    "coverage": 0.80,
+    "min_sector_members": 3,
+    "min_sector_others_momentum": 2,
+    "ridge_alpha": 1,
+    "sector_percentile_min": 0.60,
+    "stock_percentile_min": 0.70,
+    "breadth_min_exclusive": 0.50,
+    "breakout_min": 0,
+    "breakout_max": 1.5,
+    "ma5_atr_max": 3,
+    "overheat_start": 2,
+    "score_temperature": 2,
+    "volatility_floor_quantile": 0.20
+  }
+}
