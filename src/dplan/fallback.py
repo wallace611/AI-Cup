@@ -1,11 +1,14 @@
 """Fallback plan [code]: a minimal valid no-trade D-Plan, built without any LLM.
 
-A last resort for a day when the LLM stages cannot produce a valid plan in time; a human
+A last resort for a day when the pipeline cannot produce a valid plan in time; a human
 decides to use it (CLAUDE.md §6.10). Every holding goes to no_trade_decisions, there are no
 orders, and the reference chain is the smallest one the schema accepts: the T-1 closes of our
 holdings (from the given sources) -> one hold rule -> no_trade for every holding.
 
-    python -m dplan.fallback --date 2026-10-28 --context ctx.json --sources sources.json
+    python -m dplan.fallback --date 2026-10-28 --context ctx.json [--sources sources.json]
+
+Without --sources, the cited sources are the cached T-1 quotes of TWSE / TPEx
+(data/market/<T-1>.json, written by the context stage), the very closes the plan states.
 """
 
 import argparse
@@ -18,6 +21,7 @@ from typing import Any
 
 from dplan.assembler import StageOutputs, assemble, format_timestamp, git_code_version, taipei_now
 from dplan.core.limits import OFFICIAL_LIMITS
+from dplan.market_data import DailyQuotes, previous_trading_day, quotes_path
 from dplan.models import (
     AgentMetadata,
     DPlan,
@@ -125,12 +129,13 @@ def build_fallback_plan(
 
 
 def main() -> int:
+    from dplan.quant.reasoning import exchange_sources
     from dplan.validator import validate_file
 
     parser = argparse.ArgumentParser(prog="python -m dplan.fallback")
     parser.add_argument("--date", required=True, help="trade date, YYYY-MM-DD")
     parser.add_argument("--context", type=Path, required=True, help="portfolio context JSON")
-    parser.add_argument("--sources", type=Path, required=True, help="sources.json (a list)")
+    parser.add_argument("--sources", type=Path, help="sources.json (default: the T-1 quotes)")
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")  # type: ignore[union-attr]
 
@@ -138,7 +143,15 @@ def main() -> int:
     if context.trade_date.isoformat() != args.date:
         print(f"context is for {context.trade_date}, not {args.date}")
         return 2
-    sources = json.loads(args.sources.read_text(encoding="utf-8"))
+    if args.sources is not None:
+        sources = json.loads(args.sources.read_text(encoding="utf-8"))
+    else:
+        path = quotes_path(previous_trading_day(context.trade_date))
+        if not path.is_file():
+            print(f"no {path}: run the context stage first, or pass --sources")
+            return 2
+        quotes = DailyQuotes.model_validate_json(path.read_text(encoding="utf-8"))
+        sources = exchange_sources(quotes, {"twse": "S1", "tpex": "S2"})
     try:
         plan = build_fallback_plan(
             context, sources, team_id=load_settings().team_id, code_version=git_code_version()

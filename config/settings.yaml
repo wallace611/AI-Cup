@@ -16,6 +16,7 @@ llm:
   # the model gets wrong without thinking. Stages not listed answer straight away.
   thinking_budget:
     decision: 4096
+    review: 4096
 
   gemini:
     # vertex : Vertex AI on a GCP project (billed to the project; the competition's token

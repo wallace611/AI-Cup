@@ -1,0 +1,12 @@
+{
+  "version": "REVIEW-v1.0",
+  "swap_config": "swap_module_config.json",
+  "parameters": {
+    "block_days": 3,
+    "max_delay_days": 2,
+    "step_weight": 0.01,
+    "less_multiplier": 0.5,
+    "more_multiplier": 1.5,
+    "max_changes": 5
+  }
+}

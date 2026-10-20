@@ -19,6 +19,7 @@ the result is then checked strictly by basket.precheck (Decimal, fee rounded on 
 import hashlib
 import json
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -29,7 +30,14 @@ from pydantic import BaseModel, ConfigDict
 from dplan.core.limits import INTERNAL_LIMITS, OFFICIAL_LIMITS
 from dplan.datapack import DataPack
 from dplan.orders import LOT
-from dplan.quant.basket import COMMISSION_RATE, TAX_RATE, BasketCheck, encode_weight, precheck
+from dplan.quant.basket import (
+    COMMISSION_RATE,
+    TAX_RATE,
+    BasketCheck,
+    encode_weight,
+    lots_down,
+    precheck,
+)
 from dplan.quant.buy import BuyResult
 from dplan.quant.config import ModuleConfig
 from dplan.quant.hold import HOLD, HoldResult
@@ -46,6 +54,8 @@ ALLOCATION = "REPLACEMENT_OR_CASH_ALLOCATION"
 COMPLIANCE_FILL = "COMPLIANCE_FILL"
 INITIAL_BUILD = "INITIAL_BUILD"
 INITIAL_BUILD_REQUIRED = "INITIAL_BUILD_REQUIRED"
+REVIEW_TRIM = "REVIEW_TRIM"  # a healthy holding cut by the review stage
+REVIEW_ADD = "REVIEW_ADD"  # a healthy holding raised by the review stage
 OPPORTUNITY_STATUSES = {"HOLD", "HOLD_GRACE", "REVIEW_RISK"}
 GROUP_CAP_PROBLEM = "REVIEW_RISK: over the group cap"
 PLAN_COLUMNS = [
@@ -64,6 +74,24 @@ class SwapPosition(BaseModel):
     last_actual_shares: int = 0
     held_observations: int = 0  # consecutive settled days seen with shares > 0
     exit_age: int | None = None  # known days since the shares went to zero; None: never seen
+
+
+class Overrides(BaseModel):
+    """Bounded changes to the plan from the review stage (an LLM's choices, checked in code).
+
+    They are constraints on the allocation, never shares or weights written by the model:
+    SWAP allocates again with them, so every limit still holds. Hard-risk exits and cap trims
+    cannot be delayed; add and reduce apply to healthy (HOLD) whole-lot holdings only.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    exclude: list[str] = []  # not bought or added today (BUY, ADD, compliance fill)
+    delay: list[str] = []  # keep today's shares instead of a TRIM or a non-hard-risk SELL_ALL
+    preference: dict[str, float] = {}  # multiplier on a candidate's buy_preference
+    add: dict[str, float] = {}  # a healthy holding: raise by this weight (fraction of NAV)
+    reduce: dict[str, float] = {}  # a healthy holding: cut by this weight, keeping one lot
+    reject_swap: bool = False  # no opportunity pair today
 
 
 class SwapState(ModuleState):
@@ -124,6 +152,7 @@ def allocate(
     cash_target: float,
     spread_new: bool = True,
     forced: dict[str, int] | None = None,
+    wished: dict[str, tuple[Buyable, int]] | None = None,
 ) -> Allocation:
     """Add buys to `base` (current shares with the day's trades so far), within every limit.
 
@@ -135,10 +164,14 @@ def allocate(
 
     forced: buys that must fit first (the new stock of an opportunity pair); if one does not,
     the allocation stops with a FORCED_BUY_INFEASIBLE problem.
+    wished: buys tried next, as many lots as fit (the review's adds to healthy holdings); they
+    are not part of the later steps.
     """
     p = cfg.parameters
+    wished = wished or {}
+    lookup = {**buyable, **{c: b for c, (b, _) in wished.items()}}
     target = {**current, **base}
-    prices = {**prices, **{c: b.price for c, b in buyable.items()}}
+    prices = {**prices, **{c: b.price for c, b in lookup.items()}}
     sell = sum((q - target[c]) * prices[c] for c, q in current.items() if target[c] < q)
     buy = sum(
         (q - current.get(c, 0)) * prices[c] for c, q in target.items() if q > current.get(c, 0)
@@ -148,7 +181,7 @@ def allocate(
     for c, q in target.items():
         if q > 0 and c in groups:
             group_value[groups[c]] = group_value.get(groups[c], 0.0) + q * prices[c]
-    bought = dict.fromkeys(buyable, 0.0)
+    bought = dict.fromkeys(lookup, 0.0)
     rate, tax = float(COMMISSION_RATE), float(TAX_RATE)
 
     def after(b: float) -> tuple[float, float]:
@@ -157,7 +190,7 @@ def allocate(
 
     def try_add(code: str, shares: int) -> bool:
         nonlocal buy, held
-        s = buyable[code]
+        s = lookup[code]
         now = target.get(code, 0)
         if (now + shares) * s.price > s.max_value:
             return False
@@ -187,6 +220,9 @@ def allocate(
         if not try_add(code, shares):
             out.problems.append(f"FORCED_BUY_INFEASIBLE: {code}")
             return out
+    for code, (_, shares) in wished.items():
+        while shares >= LOT and not try_add(code, shares):
+            shares -= LOT
 
     # 1. New stocks until min_holdings, best preference first.
     by_preference = sorted(buyable, key=lambda c: (-buyable[c].preference, c))
@@ -312,6 +348,8 @@ def compute_swap(
     trade_date: date,
     team_id: str,
     dates: pd.DatetimeIndex,
+    closes: Mapping[str, float] | None = None,
+    overrides: Overrides | None = None,
 ) -> SwapResult:
     """The day's full internal plan, checked as one batch.
 
@@ -319,6 +357,13 @@ def compute_swap(
     compliance fill when the signals cannot keep 20 holdings or cash at most 22%, and at most
     one opportunity pair. Day 1 (an empty ledger with no previous state, BUY in INITIAL_BUILD
     mode): the initial build of 22 stocks with cash near 15%.
+
+    closes: the official T-1 closes (the pipeline's PortfolioContext.prev_close), which the
+    D-Plan's order formula will use. A stock not held is then priced at its official close
+    instead of TEJ's, and every difference is listed in quality["price_differences"].
+
+    overrides: the review stage's checked choices (see Overrides). An override the rules do not
+    allow raises SwapError.
     """
     _verify_inputs(buy, hold, sell, pack, as_of=as_of, trade_date=trade_date)
     p = cfg.parameters
@@ -404,9 +449,11 @@ def compute_swap(
             f"BUY ran in {mode} mode: INITIAL_BUILD is only for the first, all-cash day"
         )
 
-    # 1. The base: SELL's combined plan.
-    base = {c: int(q) for c, q in sell.plan["target_shares"].items()}
-    sold = set(base)
+    # 1. The base: SELL's combined plan, less the sells the review delays.
+    o = overrides or Overrides()
+    _check_overrides(o, hold, sell)
+    base = {c: int(q) for c, q in sell.plan["target_shares"].items() if c not in o.delay}
+    sold = set(sell.plan.index)
     signals = sell.signals
     pending = set()
     if "pending_exit" in signals:
@@ -417,16 +464,30 @@ def compute_swap(
     bs = buy.signals
     nav = float(pack.account.nav_tradable)
     prices = {c: float(h.loc[c, "official_close_price"]) for c in current}
+    review_trims = set()
+    for code, weight in o.reduce.items():  # the review's cuts, keeping at least one lot
+        cut = lots_down(weight * nav / prices[code])
+        if cut and current[code] > LOT:
+            base[code] = max(LOT, current[code] - cut)
+            sold.add(code)
+            review_trims.add(code)
+    not_today = {*o.exclude, *o.delay, *o.reduce}
     groups = dict(pool.group_of)
     q = q_rank(bs["S"].where(bs["eligible"]))
     buyable: dict[str, Buyable] = {}
     fillable: dict[str, Buyable] = {}
     excluded: dict[str, str] = {}
+    price_differences: dict[str, dict[str, float]] = {}
     for code, r in bs[bs["eligible"]].iterrows():
         age = positions[code].exit_age if code in positions else None
-        price = prices.get(code, float(r["raw_close_asof"]))
+        tej = float(r["raw_close_asof"])
+        price = prices.get(code, closes.get(code, tej) if closes else tej)
+        if abs(price - tej) > 1e-6:
+            price_differences[code] = {"official": price, "tej": tej}
         why = ""
-        if code in sold:
+        if code in not_today:
+            why = "not bought today: review"
+        elif code in sold:
             why = "sold or trimmed today"
         elif code in pending:
             why = "exit intent pending"
@@ -443,13 +504,22 @@ def compute_swap(
                 excluded[code] = why
             continue
         if r["candidate"]:
-            pref = float(r["buy_preference"])
+            pref = float(r["buy_preference"]) * o.preference.get(code, 1.0)
             buyable[code] = _buyable(r, price, pref, groups.get(code), nav, cfg)
         fillable[code] = _buyable(r, price, max(float(q[code]), 0.01), groups.get(code), nav, cfg)
     quality["buyable"] = sorted(buyable)
     quality["excluded_buys"] = excluded
+    quality["price_differences"] = price_differences
     all_prices = {**prices, **{c: b.price for c, b in fillable.items()}}
     book = {"cash": pack.account.cash, "nav": nav}
+    wished: dict[str, tuple[Buyable, int]] = {}
+    review_notes: list[str] = []
+    for code, weight in o.add.items():  # the review's adds to healthy holdings
+        if code not in bs.index or not bool(bs.loc[code, "eligible"]):
+            review_notes.append(f"REVIEW_ADD {code}: no complete BUY data, not added")
+            continue
+        b = _buyable(bs.loc[code], prices[code], 0.01, groups.get(code), nav, cfg)
+        wished[code] = (b, lots_down(weight * nav / prices[code]))
 
     def plan_for(
         base: dict[str, int], forced: dict[str, int] | None = None
@@ -459,13 +529,13 @@ def compute_swap(
             build = allocate(
                 current, base, buyable, prices, groups, **book, cfg=cfg,
                 min_holdings=p["initial_build_holdings"], cash_target=p["target_cash_ratio"],
-                spread_new=False,
+                spread_new=False, wished=wished,
             )  # fmt: skip
             return build, set(), _check(current, build.target, all_prices, groups, **book, cfg=cfg)
         alloc = allocate(
             current, base, buyable, prices, groups, **book, cfg=cfg,
             min_holdings=INTERNAL_LIMITS.min_holdings, cash_target=p["target_cash_ratio"],
-            forced=forced,
+            forced=forced, wished=wished,
         )  # fmt: skip
         check = _check(current, alloc.target, all_prices, groups, **book, cfg=cfg)
         short = check.holdings_after < INTERNAL_LIMITS.min_holdings
@@ -530,6 +600,9 @@ def compute_swap(
         pairs["selected"], pairs["reason"] = False, ""
         pairs.loc[~pairs["confirmed"], "reason"] = "needs another day of confirmation"
         for i, r in pairs[pairs["confirmed"]].iterrows():
+            if o.reject_swap:
+                pairs.loc[i, "reason"] = "rejected by the review"
+                continue
             if not necessary_ok:
                 pairs.loc[i, "reason"] = "necessary plan not ready"
                 continue
@@ -560,7 +633,14 @@ def compute_swap(
             continue
         if chosen is not None and code == chosen["old"]:
             action, origin, weight = "SELL_ALL", OPPORTUNITY_OUT, 0.0
-        elif code in sold:
+        elif code in review_trims:
+            action, origin = "TRIM", REVIEW_TRIM
+            weight = encode_weight(
+                then, all_prices[code], nav_int, OFFICIAL_LIMITS.weight_cap(code)
+            )
+            if weight is None:
+                problems.append(f"REVIEW_WEIGHT_ENCODING: {code}")
+        elif code in sell.plan.index:
             action = sell.plan.loc[code, "action"]
             origin = RISK_EXIT if action == "SELL_ALL" else RISK_TRIM
             weight = float(sell.plan.loc[code, "target_weight"])
@@ -570,6 +650,8 @@ def compute_swap(
                 origin = INITIAL_BUILD
             elif chosen is not None and code == chosen["new"]:
                 origin = OPPORTUNITY_IN
+            elif code in wished:
+                origin = REVIEW_ADD
             else:
                 origin = COMPLIANCE_FILL if code in filled else ALLOCATION
             weight = encode_weight(
@@ -583,6 +665,11 @@ def compute_swap(
             "order_shares": then - now, "target_weight": weight,
         }  # fmt: skip
     plan = pd.DataFrame.from_dict(rows, orient="index", columns=PLAN_COLUMNS[:-1])
+    for code, (_, shares) in wished.items():
+        got = alloc.target.get(code, 0) - current.get(code, 0)
+        if got < shares:
+            review_notes.append(f"REVIEW_ADD {code}: {got:,} of {shares:,} shares fit the limits")
+    advisories += review_notes
     ready = not problems
     plan["plan_ready"] = ready
 
@@ -605,6 +692,40 @@ def compute_swap(
         },
         problems=problems,
         advisories=advisories,
+        overrides=o.model_dump(),
         plan_ready=ready,
     )
     return SwapResult(plan, pairs, state, quality)
+
+
+def locked_sells(hold: HoldResult, sell: SellResult) -> set[str]:
+    """Today's sells no review may delay: hard-risk exits and cuts back under the cap."""
+    h, s = hold.signals, sell.signals
+    locked = set()
+    for code in sell.plan.index:
+        hard = "HARD_RISK" in str(s.loc[code, "trigger_reason"]) if code in s.index else False
+        over = bool(h.loc[code, "over_weight"]) if code in h.index else False
+        if hard or over:
+            locked.add(code)
+    return locked
+
+
+def _check_overrides(o: Overrides, hold: HoldResult, sell: SellResult) -> None:
+    h = hold.signals
+    bad = [c for c in o.delay if c not in sell.plan.index or c in locked_sells(hold, sell)]
+    if bad:
+        raise SwapError(f"cannot delay {bad}: not a delayable sell today")
+    both = set(o.add) & set(o.reduce)
+    if both:
+        raise SwapError(f"cannot both add and reduce {sorted(both)}")
+    for code in [*o.add, *o.reduce]:
+        ok = (
+            code in h.index
+            and h.loc[code, "status"] == HOLD
+            and int(h.loc[code, "shares"]) % LOT == 0
+            and code not in sell.plan.index
+        )
+        if not ok:
+            raise SwapError(f"{code}: add and reduce apply to healthy whole-lot holdings only")
+    if any(not 0 < m for m in o.preference.values()):
+        raise SwapError("preference multipliers must be positive")

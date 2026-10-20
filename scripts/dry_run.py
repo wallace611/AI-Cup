@@ -198,6 +198,7 @@ def run_day(day: date, datapack: Path | None) -> bool:
     write_sources_and_observations(day)
     report = run_pipeline(
         day,
+        engine="llm",
         client=make_client(settings.llm),
         team_id=settings.team_id,
         datapack=datapack,

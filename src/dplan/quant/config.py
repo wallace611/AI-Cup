@@ -114,3 +114,17 @@ def load_swap_config(path: Path = SWAP_CONFIG_PATH) -> ModuleConfig:
     if data["parameters"]["max_opportunity_pairs"] != 1:
         raise QuantConfigError(f"{path.name}: max_opportunity_pairs must be 1 in this version")
     return ModuleConfig(data["version"], {}, data["parameters"], sha)
+
+
+REVIEW_CONFIG_PATH = QUANT_CONFIG_DIR / "review_module_config.json"
+
+
+def load_review_config(path: Path = REVIEW_CONFIG_PATH) -> ModuleConfig:
+    """Bounds of the review (LLM) stage: how far, how many and how long it may change the plan."""
+    data, sha = _load(path, ("version", "swap_config", "parameters"))
+    if data["swap_config"] != SWAP_CONFIG_PATH.name:
+        raise QuantConfigError(f"{path.name}: swap_config must be {SWAP_CONFIG_PATH.name}")
+    p = data["parameters"]
+    if not (0 < p["less_multiplier"] < 1 < p["more_multiplier"]):
+        raise QuantConfigError(f"{path.name}: need 0 < less_multiplier < 1 < more_multiplier")
+    return ModuleConfig(data["version"], {}, p, sha)

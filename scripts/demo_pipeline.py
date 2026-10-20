@@ -87,6 +87,7 @@ else:
 # 3. Run from the analysis stage (context, sources and observations are already there).
 report = run_pipeline(
     day,
+    engine="llm",
     client=client,
     team_id=load_settings().team_id,
     from_stage="analysis",

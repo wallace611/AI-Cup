@@ -72,7 +72,8 @@ def runs(tmp_path: Path) -> Path:
 
 def run(runs: Path, client: FakeLLMClient, from_stage: str):  # noqa: ANN201
     return run_pipeline(
-        DAY, client=client, team_id="TEAM_TEST", from_stage=from_stage, runs_dir=runs,
+        DAY, engine="llm", client=client, team_id="TEAM_TEST", from_stage=from_stage,
+        runs_dir=runs,
         log=lambda _: None,
     )  # fmt: skip
 

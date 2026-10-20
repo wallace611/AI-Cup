@@ -130,9 +130,23 @@ def build_metadata(
     run_started_at: datetime,
     run_completed_at: datetime,
     code_version: str,
+    no_llm_model: str | None = None,
 ) -> AgentMetadata:
     """One provider per plan (the schema has room for one). Several model versions of that
-    provider are joined with '+'."""
+    provider are joined with '+'.
+
+    A plan made without any LLM call (the quant engine without news) passes `no_llm_model`, the
+    name of the code that decided; it is reported as provider "other", as the guide asks for a
+    model the provider list does not cover.
+    """
+    if not calls and no_llm_model:
+        return AgentMetadata(
+            model_provider="other",
+            model_version=no_llm_model,
+            run_started_at=format_timestamp(run_started_at),
+            run_completed_at=format_timestamp(run_completed_at),
+            code_version=code_version,
+        )
     if not calls:
         raise AssemblyError("no LLM calls recorded; agent_metadata needs the model used")
     providers = sorted({c.provider for c in calls})

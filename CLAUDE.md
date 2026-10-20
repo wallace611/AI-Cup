@@ -86,6 +86,41 @@ easy to audit during the code review after the preliminary round.
 
 ## 4. Pipeline
 
+Three engines share the context, assemble and validate stages (`--engine`, default `agent`).
+
+**agent (default):** the quant models of `docs/spec/` plan; an LLM then reviews the plan stock by
+stock (`dplan.review`, stage `review` between quant and reasoning). It picks one of the choices
+code allows for each stock (follow / keep / delay / skip / less / more / add / reduce / reject,
+`dplan.quant.review`); code turns the choices into SWAP overrides, plans again and re-checks
+every rule. Hard-risk exits and cap cuts are locked; skip and reduce block buying for 3 trading
+days; a sell can be delayed at most 2 days in a row; at most 5 changes a day. The model writes
+the market view's text and the reviewed stocks' inferences; posture, decisions and orders stay
+with code.
+
+**quant:** the same without the review, all in code; the documented fallback when the review
+fails technically (API error, answers still rejected after 3 attempts).
+
+```
+DataPack + T-1 closes + active ETF holdings
+      ▼
+context   [code]   -> runs/<date>/datapack.json (copy) + portfolio_context.json
+      ▼
+quant     [code]   TEJ export (data/tej/) + the previous day's runs/<d>/quant/next_*_state.json
+      │            BUY -> HOLD -> TRIM -> SELL -> SWAP (dplan.quant), then the plan under the
+      │            shared rules (dplan.quant.compliance)
+      ▼            -> runs/<date>/quant/ (every module's output, tomorrow's states, quant_plan.json)
+review    [LLM]    (agent only) choices per stock + news facts -> SWAP again -> runs/<date>/
+      ▼            review.json + review/ (the reviewed plan, next_review_state.json)
+reasoning [code]   sources, observations, market_view, inferences (the LLM's texts, else
+      │            templates), decisions
+      ▼            -> ConstraintChecker -> runs/<date>/reasoning.json
+assemble  [code]   -> runs/<date>/D-Plan_<team_id>_<date>.json (agent_metadata: provider other)
+      ▼
+Validator [code]   -> runs/<date>/validation.txt
+```
+
+**llm:** the pure-LLM version, kept as the base of the news layer:
+
 ```
 DataPack (downloaded by hand from the backend: holdings, cash, NAV after T-1)
       │  + T-1 closes from TWSE / TPEx (data/market/<T-1>.json) + active ETF holdings
@@ -125,14 +160,18 @@ Rules for the pipeline:
 ├── CLAUDE.md
 ├── config/
 │   ├── settings.yaml           # team_id, model choice, thresholds, schedule
-│   └── etf_strategy.yaml       # our ETF theme and philosophy (injected into prompts)
+│   ├── etf_strategy.yaml       # our ETF theme and philosophy (injected into prompts)
+│   └── quant/                  # parameters of the five quant modules (count as code)
 ├── data/
 │   ├── universe.json           # 150 tickers with market (twse/tpex) and sector
+│   ├── buy_universe_106.csv    # the quant models' research pool (106 of the 150, 12 groups)
+│   ├── tej/                    # TEJ exports (git-ignored), re-exported in full every day
 │   ├── active_etfs/            # etf_list.json + daily holdings <code>_<as_of>.json, for Active Share
 │   ├── market/                 # cached daily quotes of the universe, one file per market date
 │   ├── trading_holidays.json   # market-closed dates (TWSE holiday schedule)
 ├── docs/
 │   ├── rules/                  # organizer documents (source of truth, never edit)
+│   ├── spec/                   # the team's quant module specs (BUY, HOLD, TRIM, SELL, SWAP)
 │   ├── runbook.md              # daily operation: inputs, command, checks, what to do on errors
 │   ├── codebook.md             # top-level functions for writing code against the agent
 │   └── components/             # our component docs (see §8)
@@ -157,8 +196,12 @@ Rules for the pipeline:
 │   ├── validator/              # schema -> model -> doc rules -> portfolio rules (OFFICIAL_LIMITS)
 │   │                           #   CLI: python -m dplan.validator <files> [--context ctx.json]
 │   ├── fallback.py             # manual last-resort no-trade plan
-│   └── pipeline.py             # entry point: python -m dplan.pipeline (stages: context,
-│                               #   analysis, decision, assemble; validation always runs)
+│   ├── quant/                  # the quant models: buy, hold, trim, sell, swap (+ basket,
+│   │                           #   state, data, pool, rank, config), compliance, day (the quant
+│   │                           #   stage), reasoning (the reasoning stage)
+│   └── pipeline.py             # entry point: python -m dplan.pipeline (quant engine: context,
+│                               #   quant, reasoning, assemble; llm engine: context, analysis,
+│                               #   decision, assemble; validation always runs)
 ├── runs/                       # per-day artifacts (git-ignored except samples)
 └── tests/
 ```
@@ -296,9 +339,9 @@ passes it to the pipeline (`--datapack`). `dplan.datapack` turns it into the Por
 
 ### 6.10 Fallback plan [code]
 
-A last resort for a day when the LLM stages cannot produce a valid plan before the deadline:
+A last resort for a day when the pipeline cannot produce a valid plan before the deadline:
 a command that builds a minimal valid no-trade D-Plan (all holdings in `no_trade_decisions`, no
-orders, a minimal reference chain). No timer, no automatic submission; a human decides to use it.
+orders, a minimal reference chain citing the cached T-1 exchange quotes, or `--sources`). No timer, no automatic submission; a human decides to use it.
 On day 1 (all cash) a no-trade plan breaks the 20-30 holdings rule, so it is useless that day.
 
 ---
@@ -362,8 +405,11 @@ python -m dplan.llm --list-models         # model ids the configured account can
 python -m dplan.llm --ping                # one structured call with the configured model
 python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (nothing is submitted)
 python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
-python -m dplan.pipeline --date 2026-10-28 --from-stage decision   # resume from a stage
-python scripts/dry_run.py --days 5         # real-data days, settled, then a summary (runs/dryrun/)
+python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning   # resume from a stage
+python -m dplan.pipeline --date 2026-10-28 --engine quant ...   # without the LLM review
+python -m dplan.pipeline --date 2026-10-28 --engine llm ...   # the old pure-LLM engine
+python scripts/demo_quant_chain.py         # quant models over real TEJ days, from all cash
+python scripts/dry_run.py --days 5         # llm engine: real-data days, settled, then a summary
 ```
 
 ---

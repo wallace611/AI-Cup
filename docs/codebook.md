@@ -1,6 +1,6 @@
 # Codebook：最頂層的函數
 
-寫給**要用程式呼叫 agent 的人**，例如寫自己的試跑腳本、批次工具或串接隊友的系統。這份只列 `scripts/dry_run.py` 用到的最頂層函數，照著寫就能跑完一天。各組件內部怎麼運作見 `docs/components/`，每天怎麼操作見 `docs/runbook.md`。
+寫給**要用程式呼叫 agent 的人**，例如寫自己的試跑腳本、批次工具或串接隊友的系統。這份只列最頂層的函數，照著寫就能跑完一天。各組件內部怎麼運作見 `docs/components/`，每天怎麼操作見 `docs/runbook.md`。
 
 ---
 
@@ -17,15 +17,17 @@ from dplan.settings import load_settings
 settings = load_settings()                        # config/settings.yaml
 report = run_pipeline(
     date(2026, 10, 28),                           # 交易日 T
-    client=make_client(settings.llm),             # 設定檔裡的模型
     team_id=settings.team_id,
+    client=make_client(settings.llm),             # review 階段用的模型
     datapack=Path(r"C:\Users\me\Downloads\datapack.json"),  # 後台下載的資料包；賽前試跑傳 None
 )
 print(report.summary())
 print("可以上傳" if report.clean else "不能上傳，看 runs/2026-10-28/validation.txt")
 ```
 
-執行前，`runs/2026-10-28/` 裡要先有 `sources.json` 和 `observations.json`（隊友產生，格式見最後一節）。結果全部寫在 `runs/2026-10-28/`，要上傳的是其中的 `D-Plan_<team_id>_2026-10-28.json`。
+這是預設的 `agent` 引擎：量化模型產出計畫，LLM 審查。執行前 `data/tej/` 要有匯出到 T-1 的 TEJ 資料，前一個交易日的 `runs/<日期>/quant/` 和 `review/` 狀態檔也要在；新聞事實（`observations.json`、`sources.json`，格式見最後一節）可以沒有。結果全部寫在 `runs/2026-10-28/`，要上傳的是其中的 `D-Plan_<team_id>_2026-10-28.json`。
+
+不經 LLM 時改傳 `engine="quant"`（不需要 `client`）；舊的純 LLM 引擎是 `engine="llm"`，而且 `sources.json`、`observations.json` 一定要有。
 
 **`datapack` 要給「下載下來的那個檔案」的路徑。** pipeline 不會自己去 `runs/<日期>/` 找，而是讀你給的路徑，再複製一份到 `runs/<日期>/datapack.json` 當佐證。相對路徑（例如 `Path("datapack.json")`）是從**執行時的工作目錄**算起，不是從 `runs/<日期>/`。重跑同一天時，也可以直接傳那份備份 `runs/<日期>/datapack.json`。
 
@@ -79,17 +81,20 @@ get_daily_quotes(day, universe, *, refresh=False, allow_unlisted=False) -> Daily
 ## 4. 跑一天：`run_pipeline`（`dplan.pipeline`）
 
 ```python
-run_pipeline(day, *, client, team_id, from_stage="context", datapack=None,
-             runs_dir=RUNS_DIR, log=print, allow_unlisted=False) -> ValidationReport
+run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
+             datapack=None, runs_dir=RUNS_DIR, log=print, allow_unlisted=False,
+             tej_dir=TEJ_DIR) -> ValidationReport
 ```
 
 | 參數 | 說明 |
 |---|---|
 | `day` | 交易日 T（不是執行當天） |
-| `client` | `make_client(...)` 或 `FakeLLMClient` |
 | `team_id` | 要和 DataPack、檔名一致，通常是 `settings.team_id` |
+| `engine` | `"agent"`（預設，量化 + LLM 審查）、`"quant"`（只有量化模型）或 `"llm"`（舊的純 LLM 流程） |
+| `client` | `agent` 和 `llm` 需要：`make_client(...)` 或 `FakeLLMClient` |
 | `datapack` | 後台下載的 DataPack 路徑。`None` = 全現金開局，只用在賽前試跑 |
-| `from_stage` | 從哪一步開始：`"context"` / `"analysis"` / `"decision"` / `"assemble"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
+| `from_stage` | 從哪一步開始。agent：`"context"` / `"quant"` / `"review"` / `"reasoning"` / `"assemble"`；quant 少了 `"review"`；llm：`"context"` / `"analysis"` / `"decision"` / `"assemble"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
+| `tej_dir` | TEJ 匯出檔的資料夾，預設 `data/tej/` |
 | `runs_dir` | 輸出資料夾，預設 `runs/`。試跑請換成別的資料夾，例如 `runs/dryrun/`，才不會和正式檔案混在一起 |
 | `log` | 每一步的進度文字會傳給這個函數，預設 `print`；傳 `lambda _: None` 就不輸出 |
 | `allow_unlisted` | 同上，只給試跑用 |
@@ -97,10 +102,25 @@ run_pipeline(day, *, client, team_id, from_stage="context", datapack=None,
 **依序做的事：**
 
 1. **context：** DataPack 加上 T-1 收盤價，得到持股狀態；同時更新主動 ETF 持股。
-2. **analysis：** MarketInferencer 產生市場觀點和推論。
-3. **decision：** DecisionModule 決定交易，ConstraintChecker 用官方公式產生委託並檢查。
-4. **assemble：** 組成 D-Plan。
-5. **validate：** 一定會跑，結果寫進 `validation.txt`。
+2. **quant：** 讀 TEJ 和前一天的狀態，BUY → HOLD → TRIM → SELL → SWAP 產出計畫，再用 Validator 的規則檢查。
+3. **review（agent）：** LLM 逐檔在允許的選項內選擇，程式用這些選擇重跑 SWAP 並再檢查一次。
+4. **reasoning：** 把計畫寫成事實、推論、市場觀點和決策，ConstraintChecker 用官方公式產生委託並檢查。
+5. **assemble：** 組成 D-Plan。
+6. **validate：** 一定會跑，結果寫進 `validation.txt`。
+
+quant 引擎沒有第 3 步；llm 引擎的第 2–4 步改成 **analysis**（MarketInferencer）和 **decision**（DecisionModule）。
+
+單獨呼叫第 2–4 步（範例 `scripts/demo_quant_pipeline.py`、`scripts/demo_review.py`）：
+
+| 函數 | 回傳 | 用途 |
+|---|---|---|
+| `day.run_quant(context, pack, *, team_id, runs_dir, universe, benchmarks)` | `QuantPlan` | quant 階段。`.rows`（今天的交易）、`.intent`、`.cash_after`、`.ready`（`problems`、`findings` 都是空的） |
+| `day.all_cash_pack(context, team_id)` | `DataPack` | 沒有 DataPack 的試跑用：把 context 的持股當成已結算 |
+| `day.load_quant_plan(path)` | `QuantPlan` | 讀 `runs/<日期>/quant/quant_plan.json` |
+| `day.prepare_day(context, pack, *, team_id, runs_dir, universe, benchmarks)` | `Day` | 跑完 BUY、HOLD、TRIM、SELL；之後可以用不同的選擇重跑 SWAP |
+| `day.plan_day(day, overrides=None)` | `Planned` | SWAP（加上審查的選擇）和規則檢查；`.plan` 是 `QuantPlan` |
+| `dplan.review.review_plan(client, day, plan, *, observations, news, strategy, cfg)` | `(ReviewResult, Planned)` | review 階段。`.choices`（`{代號: 選擇}`）、`.written`（LLM 寫的理由） |
+| `reasoning.build_reasoning(plan, context, quotes, universe, *, benchmarks)` | `Reasoning` | reasoning 階段。`.constraints.passed`、`.constraints.proposal`（決策、委託） |
 
 **回傳的 `ValidationReport`：**
 
@@ -118,8 +138,9 @@ run_pipeline(day, *, client, team_id, from_stage="context", datapack=None,
 | `dplan.context.ContextError` | context | 那天不是交易日、持股的股票沒有收盤價 |
 | `dplan.datapack.DataPackError` | context | DataPack 的隊伍或日期不對、還沒結算 |
 | `dplan.market_data.MarketDataError` | context | 行情還沒公布、下載失敗 |
-| `dplan.pipeline.PipelineError` | 各階段 | 缺輸入檔，例如 `observations.json` |
-| `dplan.llm.LLMError` | analysis、decision | 模型呼叫失敗。子類別 `AnswerRejectedError` 代表答案重問後仍不合格，被退回的答案存在 `*_rejected.json` |
+| `dplan.pipeline.PipelineError` | 各階段 | 缺輸入檔；quant 計畫或 reasoning 沒通過檢查（訊息裡有原因） |
+| `dplan.quant.day.QUANT_ERRORS`（`QuantError`、`StateError`、`TejDataError`…） | quant | TEJ 沒匯出到 T-1、前一天的狀態不能用（設定改過、隊伍不同） |
+| `dplan.llm.LLMError` | review、analysis、decision | 模型呼叫失敗。子類別 `AnswerRejectedError` 代表答案重問後仍不合格，被退回的答案存在 `*_rejected.json` |
 | `dplan.assembler.AssemblyError` | assemble | 引用不存在的 ID，代表前面某一步有 bug |
 
 ## 5. 讀結果
@@ -134,7 +155,7 @@ run_pipeline(day, *, client, team_id, from_stage="context", datapack=None,
 
 ## 6. 結算（只有試跑需要）
 
-正式比賽由主辦方結算，結果在隔天的 DataPack 裡。試跑時要自己模擬，`dry_run.py` 的 `settle()` 是這樣算的：
+正式比賽由主辦方結算，結果在隔天的 DataPack 裡。試跑時要自己模擬，`dry_run.py`（LLM 引擎的試跑）的 `settle()` 是這樣算的：
 
 ```python
 from dplan.core.simulate import BUY_FEE_RATE, SELL_FEE_RATE, SELL_TAX_RATE  # 0.1425%、0.1425%、0.3%
@@ -150,7 +171,7 @@ nav = cash + sum(shares * close for 每檔持股)            # 用當天收盤�
 
 ---
 
-## 輸入檔格式（放在 `runs/<日期>/`）
+## 新聞事實的輸入檔格式（放在 `runs/<日期>/`；agent 可以沒有，llm 引擎一定要有）
 
 **`sources.json`**：官方 schema 的 sources 清單，每筆至少要有 `source_id`、`authority`、`url`、`content_as_of`。
 
