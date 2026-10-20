@@ -1,15 +1,21 @@
 """Dry run of the whole pipeline on real market data over several days, then a summary.
 
-    python scripts/dry_run.py                                # 2 days from 2026-10-15
-    python scripts/dry_run.py --day1 2026-09-15 --days 5
+    python scripts/dry_run.py --day1 2026-09-15 --days 5                  # agent engine
+    python scripts/dry_run.py --day1 2026-09-15 --days 5 --engine quant   # no LLM
 
 Day 1 starts from all cash. Each plan's orders are then filled at that trade date's real average
 prices with fees and tax, as the organizer does, which gives the DataPack the next day starts
-from. The last day's plan is settled the same way, so the summary covers every plan made.
-Every day calls the model in config/settings.yaml.
+from; the module states pass from day to day through the run's folder, as in the competition.
+The last day's plan is settled the same way, so the summary covers every plan made.
 
-The sources and observations are generated from exchange quotes: a stand-in for the teammate's
-SourceModule and our ObservationModule. Everything is written to runs/dryrun/.
+Engines (dplan.pipeline): agent (default) = quant models + the LLM review, calling the model in
+config/settings.yaml once or more a day; quant = no LLM; llm = the old pure-LLM engine, which
+gets sources and observations generated from exchange quotes (a stand-in for the teammates).
+agent and quant need the TEJ export through the day before the last trade date.
+
+Each run writes to its own folder, runs/dryrun/<engine>_<day1>/, never to the real runs/.
+The model may remember how past dates turned out: an agent dry run checks that the pipeline
+works day after day, it does not measure the LLM's skill.
 """
 
 import argparse
@@ -31,12 +37,13 @@ from dplan.market_data import (
 )
 from dplan.models import DPlan, Observation, load_dplan, load_portfolio_context, load_universe
 from dplan.paths import RUNS_DIR
-from dplan.pipeline import ObservationStage, run_pipeline
+from dplan.pipeline import ObservationStage, PipelineError, run_pipeline
+from dplan.quant.day import QUANT_ERRORS
 from dplan.settings import load_settings
 
 sys.stdout.reconfigure(errors="backslashreplace")  # type: ignore[union-attr]
 
-RUNS = RUNS_DIR / "dryrun"
+RUNS = RUNS_DIR / "dryrun"  # main() points it at the run's own folder
 INITIAL_NAV = 1_000_000_000
 universe = load_universe()
 settings = load_settings()
@@ -193,13 +200,14 @@ def plan_of(day: date) -> DPlan:
     return load_dplan(next((RUNS / day.isoformat()).glob("D-Plan_*.json")))
 
 
-def run_day(day: date, datapack: Path | None) -> bool:
+def run_day(day: date, datapack: Path | None, engine: str) -> bool:
     print(f"\n=== {day} " + ("(all cash)" if datapack is None else f"(from {datapack.name})"))
-    write_sources_and_observations(day)
+    if engine == "llm":
+        write_sources_and_observations(day)
     report = run_pipeline(
         day,
-        engine="llm",
-        client=make_client(settings.llm),
+        engine=engine,
+        client=make_client(settings.llm) if engine != "quant" else None,
         team_id=settings.team_id,
         datapack=datapack,
         runs_dir=RUNS,
@@ -217,6 +225,15 @@ def universe_return(first: date, last: date) -> float:
     return mean(end[t] / start[t] - 1 for t in both)
 
 
+def review_changes(day: date) -> dict[str, str]:
+    """What the LLM review changed on `day` (agent engine): {ticker: choice}."""
+    path = RUNS / day.isoformat() / "review.json"
+    if not path.is_file():
+        return {}
+    choices = json.loads(path.read_text(encoding="utf-8"))["choices"]
+    return {c: x for c, x in choices.items() if x not in ("follow", "keep")}
+
+
 def summarize(results: list[Settled]) -> None:
     print("\n=== summary (orders filled at each trade date's average price, valued at its close)")
     print(f"{'date':<11}{'view':<28}{'orders':>7}{'NAV':>17}{'day':>9}{'cash':>8}{'held':>6}")
@@ -231,6 +248,9 @@ def summarize(results: list[Settled]) -> None:
               f"{nav / previous - 1:>+9.2%}{cash_pct:>8.2%}{held:>6}")  # fmt: skip
         if settled.excluded:
             print(f"{'':<11}did not fill (no trades): {settled.excluded}")
+        changed = review_changes(settled.day)
+        if changed:
+            print(f"{'':<11}review changed: {changed}")
         previous = nav
         tokens_in += plan.agent_metadata.input_tokens or 0
         tokens_out += plan.agent_metadata.output_tokens or 0
@@ -243,10 +263,13 @@ def summarize(results: list[Settled]) -> None:
 
 
 def main() -> int:
+    global RUNS
     parser = argparse.ArgumentParser()
-    parser.add_argument("--day1", type=date.fromisoformat, default=date(2026, 10, 15))
+    parser.add_argument("--day1", type=date.fromisoformat, default=date(2026, 9, 15))
     parser.add_argument("--days", type=int, default=2, help="number of trading days to run")
+    parser.add_argument("--engine", default="agent", choices=["agent", "quant", "llm"])
     args = parser.parse_args()
+    RUNS = RUNS_DIR / "dryrun" / f"{args.engine}_{args.day1}"
 
     days = [args.day1]
     while len(days) < args.days:
@@ -256,12 +279,15 @@ def main() -> int:
     datapack = None
     for day in days:
         try:
-            if not run_day(day, datapack):
+            if not run_day(day, datapack, args.engine):
                 print(f"{day} did not pass the Validator: see runs/dryrun/{day}/validation.txt")
                 break
             settled = settle(day)
         except LLMError as e:
             print(f"the model could not produce a valid plan: {e}")
+            break
+        except QUANT_ERRORS + (PipelineError,) as e:  # TEJ not exported far enough, a failed check
+            print(f"{day}: {type(e).__name__}: {e}")
             break
         except MarketDataError as e:  # prices not published yet, or downloads kept failing
             print(f"{day}: market data problem: {e}")

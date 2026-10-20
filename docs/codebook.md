@@ -155,7 +155,7 @@ quant 引擎沒有第 3 步；llm 引擎的第 2–4 步改成 **analysis**（Ma
 
 ## 6. 結算（只有試跑需要）
 
-正式比賽由主辦方結算，結果在隔天的 DataPack 裡。試跑時要自己模擬，`dry_run.py`（LLM 引擎的試跑）的 `settle()` 是這樣算的：
+正式比賽由主辦方結算，結果在隔天的 DataPack 裡。試跑時要自己模擬，`dry_run.py` 的 `settle()` 是這樣算的（三種引擎都一樣）：
 
 ```python
 from dplan.core.simulate import BUY_FEE_RATE, SELL_FEE_RATE, SELL_TAX_RATE  # 0.1425%、0.1425%、0.3%

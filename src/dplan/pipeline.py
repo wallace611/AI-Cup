@@ -469,7 +469,7 @@ def run_pipeline(
             f"[quant]    {plan.mode} | {len(plan.rows)} trades | {plan.holdings_after} holdings, "
             f"cash {plan.cash_after:.2%}, intent {plan.intent}"
         )
-        for note in plan.advisories:
+        for note in plan.notes + plan.advisories:
             log(f"[quant]    NOTE {note}")
 
     if "review" in todo:
@@ -517,6 +517,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m dplan.pipeline")
     parser.add_argument("--date", required=True, type=date.fromisoformat, help="trade date T")
     parser.add_argument("--engine", default="agent", choices=sorted(ENGINES))
+    parser.add_argument(
+        "--runs-dir", type=Path, default=RUNS_DIR,
+        help="where runs/<date>/ goes; dry runs use another folder, e.g. runs/dryrun",
+    )  # fmt: skip
     parser.add_argument("--from-stage", default="context", choices=STAGES)
     holdings = parser.add_mutually_exclusive_group()
     holdings.add_argument("--datapack", type=Path, help="the DataPack downloaded from the backend")
@@ -537,6 +541,7 @@ def main() -> int:
             team_id=settings.team_id,
             from_stage=args.from_stage,
             datapack=args.datapack,
+            runs_dir=args.runs_dir,
         )
     except (
         PipelineError,

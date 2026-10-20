@@ -100,6 +100,7 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 | `--from-stage <階段>` | 從某一步重跑：`context` / `quant` / `review` / `reasoning` / `assemble` |
 | `--engine quant` | 不經 LLM 審查（階段少了 `review`）。只照 §7 的規則使用 |
 | `--engine llm` | 舊的純 LLM 流程（階段是 `context` / `analysis` / `decision` / `assemble`，需要 `sources.json`、`observations.json`） |
+| `--runs-dir <資料夾>` | 輸出放在別的資料夾。**試跑一律用這個**（例如 `--runs-dir runs\dryrun`），不要寫進正式的 `runs/` |
 
 **結束代碼：** `0` 代表通過，可以上傳；`2` 代表沒通過或中途出錯，要看畫面訊息和 `validation.txt`。
 
@@ -117,7 +118,12 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 => passed: a human may upload the D-Plan
 ```
 
-**多天模擬：** `python scripts/demo_quant_chain.py` 用 TEJ 歷史從全現金連跑幾天（假設以收盤價成交），每天印出計畫和規則檢查結果。
+**多天試跑：** `python scripts/dry_run.py --day1 2026-09-15 --days 10` 用真實資料從全現金連跑：每天的委託用**該交易日的真實成交均價**結算（含手續費、證交稅），再模擬一份 DataPack 給隔天，模組狀態也逐日傳下去，最後印出每天的 NAV、現金、檔數、review 改了什麼和 token 用量。
+- `--engine quant` 不呼叫 LLM；`--engine llm` 是舊流程。
+- 每次試跑寫在自己的資料夾 `runs/dryrun/<引擎>_<第一天>/`，不會碰到正式的 `runs/`。
+- TEJ 要涵蓋到最後一個交易日的前一天。模型可能記得歷史行情，所以 agent 試跑只能確認流程可行，不能衡量 LLM 的判斷力。
+
+**不要把試跑寫進正式的 `runs/`。** 程式會從 `runs/` 找「今天之前最新的一天」讀狀態。比賽第一天（DataPack 沒有結算日期、全現金）會自動忽略更早的狀態並印出 `NOTE ... ignored the states of ...`，照樣建倉；但之後的日子不會再過濾，所以比賽前要把 `runs/` 裡比賽以前的日期資料夾移走。
 
 ---
 
@@ -280,3 +286,4 @@ LLM 不寫權重和股數；posture（intent、現金區間）也由程式依最
 - **策略回測由其他人負責：** 模型參數是規格的起始設定，還沒驗證績效。
 - **Active Share 的底線（15% 或 20%）和前 10／15 大還沒定案：** 目前前 10、前 15 都算，取比較嚴格的結果；底線用比賽辦法的 15%。
 - **10/21 系統開放測試：** 屆時要下載真的 DataPack 核對格式，並試上傳一次，確認拒收和警示的判定標準。
+- **比賽前清空 `runs/` 裡的試跑：** 例如 `runs/2026-10-01/`。第一天會忽略它們，但留著容易混淆。

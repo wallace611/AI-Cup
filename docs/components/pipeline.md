@@ -55,6 +55,7 @@ report.clean        # True 才能上傳
 
 - **`team_id` 讀 `config/settings.yaml`**，要和 DataPack 一致，否則檔名和檢查都會錯。
 - **TEJ 要匯出到 T-1**，否則 `quant` 階段會停下來。
+- **前一天的狀態**從 `runs_dir` 裡今天之前最新的日期資料夾讀。第一天（DataPack 沒有結算日期、全現金）會忽略更早的狀態並提醒，一定建倉。**試跑請用 `--runs-dir` 寫到別的資料夾**；多天試跑用 `scripts/dry_run.py`。
 - **主動 ETF 持股：** context 階段會從 MoneyDJ 更新 `data/active_etfs/<代號>_<日期>.json`，同一檔取最新日期。下載失敗會警告並沿用舊檔，不會中斷流程。**只拿得到最新一期持股**，所以試跑過去日期時，用的也是最新持股，Active Share 僅供參考。
 - **`allow_unlisted`（只給試跑用）：** `run_pipeline(..., allow_unlisted=True)` 會把股票池中不在交易所資料裡的股票（例如還沒用新代號掛牌）當成沒有行情並警告，不中斷流程。命令列沒有這個選項，比賽時遇到一律報錯。
 - **有還沒 commit 的改動時會警告**，因為 `code_version` 會變成 `-dirty`，正式跑之前要先 commit。

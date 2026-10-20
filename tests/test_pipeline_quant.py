@@ -12,6 +12,7 @@ from dplan.market_data import DailyQuotes, quotes_path
 from dplan.models import load_dplan
 from dplan.pipeline import run_pipeline
 from dplan.quant.data import ADJUSTED, TEJ_DIR
+from dplan.quant.day import load_quant_plan
 
 DAY = date(2026, 9, 30)  # priced at the 09-29 closes
 pytestmark = pytest.mark.skipif(
@@ -55,3 +56,20 @@ def test_all_cash_day_builds_a_valid_plan(tmp_path: Path) -> None:
     assert run(tmp_path, "reasoning").clean
     again = load_dplan(day / f"D-Plan_TEAM_TEST_{DAY}.json")
     assert again.decisions == plan.decisions and again.orders == plan.orders
+
+
+def test_first_day_ignores_earlier_dry_run_states(tmp_path: Path) -> None:
+    start(tmp_path)
+    assert run(tmp_path, "quant").clean  # a "dry run" on 09-30 leaves states behind
+    later = date(2026, 10, 1)
+    quotes = DailyQuotes.model_validate_json(quotes_path(date(2026, 9, 30)).read_text("utf-8"))
+    (tmp_path / later.isoformat()).mkdir()
+    (tmp_path / later.isoformat() / CONTEXT_FILENAME).write_text(
+        json.dumps(build_context(later, initial_state(), quotes).model_dump(mode="json")), "utf-8"
+    )
+    notes: list[str] = []
+    run_pipeline(later, team_id="TEAM_TEST", engine="quant", from_stage="quant",
+                 runs_dir=tmp_path, log=notes.append)  # fmt: skip
+    plan = load_quant_plan(tmp_path / later.isoformat() / "quant" / "quant_plan.json")
+    assert plan.mode == "INITIAL_BUILD"  # all cash, no settlement date: still the first day
+    assert any("ignored the states of 2026-09-29" in n for n in notes)

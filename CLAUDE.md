@@ -409,7 +409,9 @@ python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning   # resume fro
 python -m dplan.pipeline --date 2026-10-28 --engine quant ...   # without the LLM review
 python -m dplan.pipeline --date 2026-10-28 --engine llm ...   # the old pure-LLM engine
 python scripts/demo_quant_chain.py         # quant models over real TEJ days, from all cash
-python scripts/dry_run.py --days 5         # llm engine: real-data days, settled, then a summary
+python scripts/dry_run.py --day1 2026-09-15 --days 10   # real days from all cash, settled at
+                                           #   the day's VWAP, states day to day, then a summary
+                                           #   (--engine agent|quant|llm; runs/dryrun/<engine>_<day1>/)
 ```
 
 ---

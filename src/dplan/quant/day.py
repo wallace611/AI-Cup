@@ -182,6 +182,7 @@ class QuantPlan(BaseModel):
     blocked: dict[str, int] = {}  # the review's no-buy blocks running today: code -> days left
     delays: dict[str, int] = {}  # sells delayed by the review on the previous days in a row
     overrides: dict[str, Any] = {}  # what SWAP applied (dplan.quant.swap.Overrides)
+    notes: list[str] = []  # for the human running the pipeline (e.g. earlier states ignored)
 
     @property
     def ready(self) -> bool:
@@ -275,6 +276,7 @@ class Day:
     swap_cfg: ModuleConfig
     previous_swap: SwapState | None
     carried: Carried  # the review's no-buy blocks and delays still running from earlier days
+    notes: list[str]
 
 
 @dataclass
@@ -304,6 +306,19 @@ def prepare_day(
         )
     buy_cfg, hold_cfg, trim_cfg = load_buy_config(), load_hold_config(), load_trim_config()
     prev = previous_states(runs_dir, trade)
+    review_prev = previous_review_state(runs_dir, trade)
+    notes = []
+    # The first competition day: the DataPack has no settlement date and the book is all cash.
+    # States of earlier days under runs_dir can only be dry runs; they must not turn the
+    # initial build into an ordinary day.
+    if pack.as_of_date is None and not context.holdings:
+        found = [s.as_of_date for s in (*prev.values(), review_prev) if s is not None]
+        if found:
+            notes.append(
+                f"first day (no settlement date in the DataPack): ignored the states of "
+                f"{max(found)} under {runs_dir} (a dry run?)"
+            )
+        prev, review_prev = dict.fromkeys(STATES), None
     kw = {"as_of": as_of, "trade_date": trade, "team_id": team_id}
 
     mode = "INITIAL_BUILD" if not context.holdings and prev["swap"] is None else "SIGNAL_BUY"
@@ -313,12 +328,10 @@ def prepare_day(
     sell = compute_sell(
         hold, trim, pack, load_sell_config(), trim_cfg, prev["sell"], dates=data.dates, **kw
     )
-    carried = carried_review(
-        previous_review_state(runs_dir, trade), as_of=as_of, team_id=team_id, dates=data.dates
-    )
+    carried = carried_review(review_prev, as_of=as_of, team_id=team_id, dates=data.dates)
     return Day(
         context, pack, team_id, as_of, mode, data, pool, universe, benchmarks,
-        buy, hold, trim, sell, load_swap_config(), prev["swap"], carried,
+        buy, hold, trim, sell, load_swap_config(), prev["swap"], carried, notes,
     )  # fmt: skip
 
 
@@ -515,4 +528,5 @@ def _plan(day: Day, swap: SwapResult, report: ValidationReport) -> QuantPlan:
         blocked=day.carried.blocks,
         delays=day.carried.delays,
         overrides=swap.quality.get("overrides", {}),
+        notes=day.notes,
     )
