@@ -20,7 +20,7 @@ ConstraintChecker 執行時還沒有完整的 D-Plan，所以規則吃的是較�
 
 ## 怎麼用
 
-範例：`python scripts/demo_simulation.py`
+範例：`scripts/dry_run.py`（呼叫方式見 [Codebook](../codebook.md)）
 
 ```python
 from dplan.core.simulate import simulate
@@ -57,4 +57,4 @@ Active Share = ½ × Σ |我們的權重 − ETF 的權重|    （只比雙方�
 - **缺收盤價會直接報錯**（`MissingPriceError`），不會自己猜一個價格。
 - **權重超標分兩種：**
   - 因為買進而超標，當天就會被警告。
-  - 因為股價上漲而超標，有 5 個交易日可以修正。`dplan.drift` 會從 `runs/` 裡每天存的 `portfolio_context.json` 算出已經連續超標幾天，**滿 3 天還沒減碼，`DRIFT_TRIM` 就會退回決策**。DecisionModule 的提示詞也會列出這些股票。
+  - 因為股價上漲而超標，有 5 個交易日可以修正。`dplan.drift` 會從 `runs/` 裡每天存的 `portfolio_context.json` 算出已經連續超標幾天，**滿 3 天還沒減碼，`DRIFT_TRIM` 就會擋下計畫**。TRIM 模組在超重的第一天就會減碼，所以這是最後一道防線。

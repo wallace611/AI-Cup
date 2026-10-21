@@ -26,7 +26,7 @@
 
 ## 在程式裡
 
-範例：`python scripts/demo_review.py`
+範例：`python scripts/dry_run.py --day1 2026-09-15 --days 5`（agent 引擎，每天都會跑 review；執行方法見 [Codebook](../codebook.md)）
 
 ```python
 from dplan.quant.day import prepare_day

@@ -19,7 +19,7 @@ plan = assemble(StageOutputs(sources=..., observations=..., market_view=..., inf
                 team_id="TEAM_042", trade_date="2026-10-27", metadata=metadata)
 ```
 
-組好之後還要再交給 Validator 檢查，Assembler 本身不做規則檢查。完整範例見 `scripts/demo_assembler.py`。
+組好之後還要再交給 Validator 檢查，Assembler 本身不做規則檢查。pipeline 的 assemble 階段就是這樣呼叫它的。
 
 **注意：**
 - **引用不存在的 ID 或 ID 重複，會直接報錯**（`AssemblyError`），不會自動修補。這代表前面某個階段有 bug。
@@ -31,11 +31,9 @@ plan = assemble(StageOutputs(sources=..., observations=..., market_view=..., inf
 主流程當天怎麼都跑不出合規結果時，用來產生一份「全部持股不動、不下單」的 D-Plan，完全不呼叫 LLM。要不要用由人決定。
 
 ```powershell
-python -m dplan.fallback --date 2026-10-28 --context ctx.json --sources sources.json
+python -m dplan.fallback --date 2026-10-28 --context runs/2026-10-28/portfolio_context.json
 ```
 
-在程式裡怎麼用見 `scripts/demo_fallback.py`。
-
-它會寫到 `runs/<日期>/`，並自動跑 Validator。`sources.json` 至少要有一筆包含前日收盤價的來源。
+它會寫到 `runs/<日期>/`，並自動跑 Validator。引用的來源是 context 階段快取的 T-1 交易所行情；也可以加 `--sources <檔案>` 改用別的來源（至少要有一筆包含前日收盤價）。
 
 **注意：** 當天持股不在 20–30 檔，或現金超過 25% 時，不交易本身就違規，所以會直接拒絕產生。**第一個交易日（10/27，10/26 是補假休市）全現金開局就是這種情況，fallback 不能用。**

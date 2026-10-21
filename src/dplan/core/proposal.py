@@ -1,6 +1,6 @@
 """The trading part of a plan: what the rules need, without sources, inferences or metadata.
 
-The ConstraintChecker runs on the DecisionModule's output, before a full D-Plan exists; the
+The ConstraintChecker runs on the reasoning stage's decisions, before a full D-Plan exists; the
 Validator runs on an assembled D-Plan. Both feed the shared rules a TradeProposal.
 """
 

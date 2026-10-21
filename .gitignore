@@ -7,7 +7,10 @@ __pycache__/
 
 # Per-day artifacts
 runs/
-data/tej/
+# data/tej/
+data/active_etfs/
+data/market/
+
 
 # Secrets
 .env

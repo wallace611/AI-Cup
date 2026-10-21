@@ -12,10 +12,8 @@ llm:
   model: gemini-3.5-flash-lite
 
   # Tokens the model may spend thinking before it answers, per stage. Thinking tokens are billed
-  # as output. The decision stage must add up many weight changes against a cash budget, which
-  # the model gets wrong without thinking. Stages not listed answer straight away.
+  # as output. Stages not listed answer straight away.
   thinking_budget:
-    decision: 4096
     review: 4096
 
   gemini:

@@ -38,11 +38,7 @@ r.constraints.passed                            # D-Plan 各層通過 Constraint
 
 ## 範例程式
 
-| 指令 | 示範 |
-|---|---|
-| `python scripts/demo_quant_buy.py`（hold、trim、sell、swap 同理） | 單一模組怎麼呼叫 |
-| `python scripts/demo_quant_chain.py` | 從全現金連跑 5 天，看狀態怎麼影響隔天的決定 |
-| `python scripts/demo_quant_pipeline.py` | 量化引擎的 quant 和 reasoning 兩段，以及一次跑完 |
+`python scripts/dry_run.py --day1 2026-09-15 --days 10 --engine quant`：從全現金用真實資料連跑，模組狀態逐日傳遞（執行方法和輸出見 [Codebook](../codebook.md)）。
 
 ## 注意
 

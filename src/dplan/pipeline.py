@@ -5,7 +5,8 @@
     python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning     # re-run from a stage
 
 Every stage reads and writes JSON under runs/<date>/, so any stage can be re-run from the files
-of the previous one. Three engines share the context, assemble and validate stages:
+of the previous one. Two engines share the context, quant, reasoning, assemble and validate
+stages:
 
 agent (default): the quant models plan, an LLM reviews the plan stock by stock
 
@@ -26,17 +27,7 @@ quant: the quant models decide, all in code; the fallback when the review fails 
     assemble   D-Plan_<team>_<date>.json
     (always)   validation.txt           (Validator on the final file)
 
-llm: the pure-LLM version, kept for the news layer to build on
-
-    context    as above
-    (input)    sources.json             (SourceModule, teammate)
-    (input)    observations.json        (ObservationModule; written by hand until it exists)
-    analysis   market_analysis.json     (MarketInferencer [LLM]) + run.json (run start time)
-    decision   decisions.json           (DecisionModule [LLM] + ConstraintChecker + orders)
-    assemble, validate as above
-
-In the llm engine each stage file also lists the answers the model had to redo (`rejected`);
-when a stage gives up, they go to analysis_rejected.json / decision_rejected.json instead.
+When the review gives up, its rejected answers go to review_rejected.json.
 
 Nothing is submitted: a human uploads the D-Plan if the Validator passes.
 """
@@ -60,18 +51,16 @@ from dplan.assembler import (
     git_code_version,
     taipei_now,
 )
-from dplan.briefing import load_strategy, recent_plans
+from dplan.briefing import load_strategy
 from dplan.context import CONTEXT_FILENAME, ContextError, prepare_context
 from dplan.core.active_share import EtfHoldings, load_etf_holdings
 from dplan.core.report import ValidationReport
 from dplan.datapack import DataPack, DataPackError, load_datapack
-from dplan.decision import DecisionResult, decide
 from dplan.drift import drift_days
 from dplan.etf_holdings import download_holdings, etf_codes, oldest_as_of
 from dplan.llm import LLMCall, LLMClient, LLMError, make_client
 from dplan.llm.checked import AnswerRejectedError
 from dplan.market_data import DailyQuotes, MarketDataError, quotes_path
-from dplan.market_inferencer import MarketAnalysis, infer_market
 from dplan.models import (
     Observation,
     PortfolioContext,
@@ -104,9 +93,8 @@ from dplan.validator import validate_file
 ENGINES = {
     "agent": ("context", "quant", "review", "reasoning", "assemble"),
     "quant": ("context", "quant", "reasoning", "assemble"),
-    "llm": ("context", "analysis", "decision", "assemble"),
 }
-STAGES = ("context", "quant", "review", "reasoning", "analysis", "decision", "assemble")
+STAGES = ENGINES["agent"]
 QUANT_MODEL = "dplan-quant-EXCEL106"  # agent_metadata.model_version of a plan without LLM calls
 BENCHMARKS_DIR = REPO_ROOT / "data" / "active_etfs"
 
@@ -195,52 +183,6 @@ def run_context(
     for note in notes:
         log(f"[context]  NOTE {note}")
     return context
-
-
-def run_analysis(
-    client: LLMClient, context: PortfolioContext, universe: Universe, out_dir: Path
-) -> MarketAnalysis:
-    _write(out_dir / "run.json", RunInfo(started_at=taipei_now()))
-    stage: ObservationStage = _read(out_dir / "observations.json", ObservationStage)
-    try:
-        analysis = infer_market(
-            client,
-            observations=stage.observations,
-            context=context,
-            universe=universe,
-            strategy=load_strategy(),
-            recent=recent_plans(context.trade_date, runs_dir=out_dir.parent),
-        )
-    except AnswerRejectedError as e:
-        _save_rejections(out_dir / "analysis_rejected.json", e)
-        raise
-    _write(out_dir / "market_analysis.json", analysis)
-    return analysis
-
-
-def run_decision(
-    client: LLMClient,
-    context: PortfolioContext,
-    universe: Universe,
-    benchmarks: Sequence[EtfHoldings],
-    out_dir: Path,
-) -> DecisionResult:
-    analysis: MarketAnalysis = _read(out_dir / "market_analysis.json", MarketAnalysis)
-    try:
-        result = decide(
-            client,
-            analysis=analysis,
-            context=context,
-            universe=universe,
-            strategy=load_strategy(),
-            benchmarks=benchmarks,
-            drift_days=drift_days(context.trade_date, runs_dir=out_dir.parent),
-        )
-    except AnswerRejectedError as e:
-        _save_rejections(out_dir / "decision_rejected.json", e)
-        raise
-    _write(out_dir / "decisions.json", result)
-    return result
 
 
 def run_quant_stage(
@@ -347,61 +289,30 @@ def run_reasoning(
 
 
 def run_assemble(context: PortfolioContext, team_id: str, out_dir: Path, engine: str) -> Path:
-    if engine in ("agent", "quant"):
-        reasoning: Reasoning = _read(out_dir / "reasoning.json", Reasoning)
-        run: RunInfo = _read(out_dir / "run.json", RunInfo)
-        proposal = reasoning.constraints.proposal
-        calls: list[LLMCall] = []
-        if engine == "agent":
-            calls = _read(out_dir / "review.json", ReviewResult).llm_calls + _read_news(out_dir)[2]
-        metadata = build_metadata(
-            calls,
-            run_started_at=run.started_at,
-            run_completed_at=taipei_now(),
-            code_version=git_code_version(),
-            no_llm_model=QUANT_MODEL,
-        )
-        outputs = StageOutputs(
-            sources=reasoning.sources,
-            observations=reasoning.observations,
-            market_view=reasoning.market_view,
-            inferences=reasoning.inferences,
-            decisions=proposal.decisions,
-            no_trade_decisions=proposal.no_trade_decisions,
-            orders=proposal.orders,
-        )
-        plan = assemble(
-            outputs, team_id=team_id, trade_date=context.trade_date.isoformat(), metadata=metadata
-        )
-        path = out_dir / plan.filename
-        write_dplan(plan, path)
-        return path
-
-    stage: ObservationStage = _read(out_dir / "observations.json", ObservationStage)
-    analysis: MarketAnalysis = _read(out_dir / "market_analysis.json", MarketAnalysis)
-    decision: DecisionResult = _read(out_dir / "decisions.json", DecisionResult)
+    reasoning: Reasoning = _read(out_dir / "reasoning.json", Reasoning)
     run: RunInfo = _read(out_dir / "run.json", RunInfo)
-    proposal = decision.constraints.proposal
-
+    proposal = reasoning.constraints.proposal
+    calls: list[LLMCall] = []
+    if engine == "agent":
+        calls = _read(out_dir / "review.json", ReviewResult).llm_calls + _read_news(out_dir)[2]
     metadata = build_metadata(
-        [*stage.llm_calls, *analysis.llm_calls, *decision.llm_calls],
+        calls,
         run_started_at=run.started_at,
         run_completed_at=taipei_now(),
         code_version=git_code_version(),
+        no_llm_model=QUANT_MODEL,
+    )
+    outputs = StageOutputs(
+        sources=reasoning.sources,
+        observations=reasoning.observations,
+        market_view=reasoning.market_view,
+        inferences=reasoning.inferences,
+        decisions=proposal.decisions,
+        no_trade_decisions=proposal.no_trade_decisions,
+        orders=proposal.orders,
     )
     plan = assemble(
-        StageOutputs(
-            sources=_read_sources(out_dir / "sources.json"),
-            observations=stage.observations,
-            market_view=analysis.market_view,
-            inferences=analysis.inferences,
-            decisions=proposal.decisions,
-            no_trade_decisions=proposal.no_trade_decisions,
-            orders=proposal.orders,
-        ),
-        team_id=team_id,
-        trade_date=context.trade_date.isoformat(),
-        metadata=metadata,
+        outputs, team_id=team_id, trade_date=context.trade_date.isoformat(), metadata=metadata
     )
     path = out_dir / plan.filename
     write_dplan(plan, path)
@@ -435,7 +346,7 @@ def run_pipeline(
 ) -> ValidationReport:
     """Run the engine's stages from `from_stage` on, then validate. Errors propagate.
 
-    `client` is needed by the llm engine only. `allow_unlisted` is for dry runs of past dates
+    `client` is needed by the agent engine only. `allow_unlisted` is for dry runs of past dates
     only: universe stocks missing from the exchange data are skipped with a warning instead of
     stopping the run (dplan.market_data). The competition CLI never sets it.
     """
@@ -444,7 +355,7 @@ def run_pipeline(
     stages = ENGINES[engine]
     if from_stage not in stages:
         raise PipelineError(f"the {engine} engine has no stage {from_stage!r}: {stages}")
-    if engine in ("agent", "llm") and client is None:
+    if engine == "agent" and client is None:
         raise PipelineError(f"the {engine} engine needs an LLM client")
     todo = stages[stages.index(from_stage) :]
     out_dir = runs_dir / day.isoformat()
@@ -488,22 +399,6 @@ def run_pipeline(
             f"[reason]   {view.regime} / {view.stance} / {view.posture.net_exposure_intent} cash "
             f"{view.posture.target_cash_pct_range} | {len(p.decisions)} decisions, "
             f"{len(p.orders)} orders, {len(p.no_trade_decisions)} no_trade"
-        )
-
-    if "analysis" in todo:
-        analysis = run_analysis(client, context, universe, out_dir)
-        view, posture = analysis.market_view, analysis.market_view.posture
-        log(
-            f"[analysis] {view.regime} / {view.stance} / {posture.net_exposure_intent} "
-            f"cash {posture.target_cash_pct_range} | {len(analysis.inferences)} inferences"
-        )
-
-    if "decision" in todo:
-        result = run_decision(client, context, universe, benchmarks, out_dir)
-        p = result.constraints.proposal
-        log(
-            f"[decision] {len(p.decisions)} decisions, {len(p.orders)} orders, "
-            f"{len(p.no_trade_decisions)} no_trade | {len(result.llm_calls)} LLM call(s)"
         )
 
     plan_path = run_assemble(context, team_id, out_dir, engine)

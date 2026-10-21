@@ -22,7 +22,7 @@
 - **量化模型產出計畫，LLM 在程式允許的選項內逐檔調整**（不買、少買、多買、延後賣出、小幅加減碼…），程式再用這些選擇重跑計畫、檢查所有規則。D-Plan 不能手動改任何一個字。
 - **人只負責兩件事：準備輸入、上傳結果。**
 - **每一步都把結果寫到 `runs/<交易日>/`**，任何一步出錯，修正後可以從那一步重跑。
-- 不經 LLM 的版本是 `--engine quant`，只在 review **技術失敗**時照 §7 的規則使用；舊的純 LLM 流程是 `--engine llm`。
+- 不經 LLM 的版本是 `--engine quant`，只在 review **技術失敗**時照 §7 的規則使用。
 
 ---
 
@@ -32,7 +32,7 @@
 |---|---|---|
 | Python 環境 | `conda activate ai-cup`，再 `pip install -r requirements.txt` | `pytest` 全部通過 |
 | 隊伍代號 | `config/settings.yaml` 的 `team_id` 是主辦方配發的代號 | 產出的檔名是 `D-Plan_<你的代號>_<日期>.json` |
-| TEJ 資料 | 四份匯出檔放進 `data/tej/`（見 §3.2） | `python scripts/demo_quant_buy.py` 跑得出來 |
+| TEJ 資料 | 四份匯出檔放進 `data/tej/`（見 §3.2） | `python scripts/dry_run.py --days 1 --engine quant` 跑得出來 |
 | LLM 金鑰 | 設定環境變數 `GOOGLE_API_KEY`。**不要寫進任何檔案或 commit** | `python -m dplan.llm --ping` 成功 |
 
 > 改了任何參數（`config/quant/*.json`、`config/settings.yaml`）、提示詞（`prompts/`）或程式，都算改版，**要先 commit 再正式跑**。`code_version` 會記錄 git 版本；有沒 commit 的改動時，pipeline 會警告。
@@ -99,7 +99,6 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 | `--initial` | 賽前試跑：當作全現金開局，不需要 DataPack |
 | `--from-stage <階段>` | 從某一步重跑：`context` / `quant` / `review` / `reasoning` / `assemble` |
 | `--engine quant` | 不經 LLM 審查（階段少了 `review`）。只照 §7 的規則使用 |
-| `--engine llm` | 舊的純 LLM 流程（階段是 `context` / `analysis` / `decision` / `assemble`，需要 `sources.json`、`observations.json`） |
 | `--runs-dir <資料夾>` | 輸出放在別的資料夾。**試跑一律用這個**（例如 `--runs-dir runs\dryrun`），不要寫進正式的 `runs/` |
 
 **結束代碼：** `0` 代表通過，可以上傳；`2` 代表沒通過或中途出錯，要看畫面訊息和 `validation.txt`。
@@ -119,7 +118,7 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 ```
 
 **多天試跑：** `python scripts/dry_run.py --day1 2026-09-15 --days 10` 用真實資料從全現金連跑：每天的委託用**該交易日的真實成交均價**結算（含手續費、證交稅），再模擬一份 DataPack 給隔天，模組狀態也逐日傳下去，最後印出每天的 NAV、現金、檔數、review 改了什麼和 token 用量。
-- `--engine quant` 不呼叫 LLM；`--engine llm` 是舊流程。
+- `--engine quant` 不呼叫 LLM。
 - 每次試跑寫在自己的資料夾 `runs/dryrun/<引擎>_<第一天>/`，不會碰到正式的 `runs/`。
 - TEJ 要涵蓋到最後一個交易日的前一天。模型可能記得歷史行情，所以 agent 試跑只能確認流程可行，不能衡量 LLM 的判斷力。
 

@@ -13,7 +13,7 @@
 
 ## 怎麼用
 
-範例：`python scripts/demo_models.py`
+範例：`scripts/dry_run.py`（呼叫方式見 [Codebook](../codebook.md)）
 
 ```python
 from dplan.models import load_dplan, write_dplan, dump_dplan

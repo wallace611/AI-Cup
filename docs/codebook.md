@@ -27,11 +27,43 @@ print("可以上傳" if report.clean else "不能上傳，看 runs/2026-10-28/va
 
 這是預設的 `agent` 引擎：量化模型產出計畫，LLM 審查。執行前 `data/tej/` 要有匯出到 T-1 的 TEJ 資料，前一個交易日的 `runs/<日期>/quant/` 和 `review/` 狀態檔也要在；新聞事實（`observations.json`、`sources.json`，格式見最後一節）可以沒有。結果全部寫在 `runs/2026-10-28/`，要上傳的是其中的 `D-Plan_<team_id>_2026-10-28.json`。
 
-不經 LLM 時改傳 `engine="quant"`（不需要 `client`）；舊的純 LLM 引擎是 `engine="llm"`，而且 `sources.json`、`observations.json` 一定要有。
+不經 LLM 時改傳 `engine="quant"`（不需要 `client`）。
 
 **`datapack` 要給「下載下來的那個檔案」的路徑。** pipeline 不會自己去 `runs/<日期>/` 找，而是讀你給的路徑，再複製一份到 `runs/<日期>/datapack.json` 當佐證。相對路徑（例如 `Path("datapack.json")`）是從**執行時的工作目錄**算起，不是從 `runs/<日期>/`。重跑同一天時，也可以直接傳那份備份 `runs/<日期>/datapack.json`。
 
 這和命令列 `python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json` 做的事完全一樣。
+
+## 完整範例：`scripts/dry_run.py`
+
+**需要範例時，直接看 `scripts/dry_run.py`。** 它就是用這份 codebook 的函數寫成的多天試跑：每天呼叫一次 `run_pipeline`，用該交易日的真實成交均價結算委託，再寫出隔天的 DataPack 接著跑，最後印出總結。
+
+```powershell
+conda activate ai-cup
+python scripts/dry_run.py --day1 2026-09-15 --days 10                  # agent 引擎（會呼叫模型）
+python scripts/dry_run.py --day1 2026-09-15 --days 10 --engine quant   # 不呼叫 LLM
+```
+
+| 參數 | 說明 |
+|---|---|
+| `--day1` | 第一個交易日，從全現金開始（預設 2026-09-15） |
+| `--days` | 連跑幾個交易日（預設 2） |
+| `--engine` | `agent`（預設）或 `quant` |
+
+- **執行前要有：**
+  - `data/tej/` 的 TEJ 匯出檔，要涵蓋到最後一個交易日的前一天；
+  - agent 引擎還要設好環境變數 `GOOGLE_API_KEY`；
+  - 第一次跑某段日子時要能連網，會下載並快取交易所行情。
+- **結果寫在** `runs/dryrun/<引擎>_<第一天>/`：每一天一個資料夾，內容和正式執行的 `runs/<日期>/` 一樣。另有每天模擬出的 `datapack_<日期>.json`。不會碰到正式的 `runs/`。
+- **最後印出的總結：** 每天的市場判斷、委託筆數、收盤後 NAV、當日報酬、現金比、持股檔數、review 改了什麼，以及總報酬和同期 150 檔等權重的比較、總 token 用量。
+
+程式裡各段對應的函數：
+
+| `dry_run.py` 裡 | 用到的函數 | 本文件 |
+|---|---|---|
+| `run_day()` | `run_pipeline(day, engine=..., client=..., datapack=..., runs_dir=...)` | §4 |
+| `settle()` | `load_portfolio_context`、`load_dplan`、`get_daily_quotes`（成交均價 `Quote.avg_price`） | §3、§5、§6 |
+| `write_datapack()` | 依 DataPack 規格書寫出隔天的資料包 | §6 |
+| `summarize()` | `load_dplan` 讀每天的 D-Plan | §5 |
 
 ---
 
@@ -90,10 +122,10 @@ run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
 |---|---|
 | `day` | 交易日 T（不是執行當天） |
 | `team_id` | 要和 DataPack、檔名一致，通常是 `settings.team_id` |
-| `engine` | `"agent"`（預設，量化 + LLM 審查）、`"quant"`（只有量化模型）或 `"llm"`（舊的純 LLM 流程） |
-| `client` | `agent` 和 `llm` 需要：`make_client(...)` 或 `FakeLLMClient` |
+| `engine` | `"agent"`（預設，量化 + LLM 審查）或 `"quant"`（只有量化模型） |
+| `client` | `agent` 需要：`make_client(...)` 或 `FakeLLMClient` |
 | `datapack` | 後台下載的 DataPack 路徑。`None` = 全現金開局，只用在賽前試跑 |
-| `from_stage` | 從哪一步開始。agent：`"context"` / `"quant"` / `"review"` / `"reasoning"` / `"assemble"`；quant 少了 `"review"`；llm：`"context"` / `"analysis"` / `"decision"` / `"assemble"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
+| `from_stage` | 從哪一步開始。agent：`"context"` / `"quant"` / `"review"` / `"reasoning"` / `"assemble"`；quant 少了 `"review"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
 | `tej_dir` | TEJ 匯出檔的資料夾，預設 `data/tej/` |
 | `runs_dir` | 輸出資料夾，預設 `runs/`。試跑請換成別的資料夾，例如 `runs/dryrun/`，才不會和正式檔案混在一起 |
 | `log` | 每一步的進度文字會傳給這個函數，預設 `print`；傳 `lambda _: None` 就不輸出 |
@@ -108,9 +140,9 @@ run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
 5. **assemble：** 組成 D-Plan。
 6. **validate：** 一定會跑，結果寫進 `validation.txt`。
 
-quant 引擎沒有第 3 步；llm 引擎的第 2–4 步改成 **analysis**（MarketInferencer）和 **decision**（DecisionModule）。
+quant 引擎沒有第 3 步。
 
-單獨呼叫第 2–4 步（範例 `scripts/demo_quant_pipeline.py`、`scripts/demo_review.py`）：
+單獨呼叫第 2–4 步：
 
 | 函數 | 回傳 | 用途 |
 |---|---|---|
@@ -140,7 +172,7 @@ quant 引擎沒有第 3 步；llm 引擎的第 2–4 步改成 **analysis**（Ma
 | `dplan.market_data.MarketDataError` | context | 行情還沒公布、下載失敗 |
 | `dplan.pipeline.PipelineError` | 各階段 | 缺輸入檔；quant 計畫或 reasoning 沒通過檢查（訊息裡有原因） |
 | `dplan.quant.day.QUANT_ERRORS`（`QuantError`、`StateError`、`TejDataError`…） | quant | TEJ 沒匯出到 T-1、前一天的狀態不能用（設定改過、隊伍不同） |
-| `dplan.llm.LLMError` | review、analysis、decision | 模型呼叫失敗。子類別 `AnswerRejectedError` 代表答案重問後仍不合格，被退回的答案存在 `*_rejected.json` |
+| `dplan.llm.LLMError` | review | 模型呼叫失敗。子類別 `AnswerRejectedError` 代表答案重問後仍不合格，被退回的答案存在 `*_rejected.json` |
 | `dplan.assembler.AssemblyError` | assemble | 引用不存在的 ID，代表前面某一步有 bug |
 
 ## 5. 讀結果
@@ -155,7 +187,7 @@ quant 引擎沒有第 3 步；llm 引擎的第 2–4 步改成 **analysis**（Ma
 
 ## 6. 結算（只有試跑需要）
 
-正式比賽由主辦方結算，結果在隔天的 DataPack 裡。試跑時要自己模擬，`dry_run.py` 的 `settle()` 是這樣算的（三種引擎都一樣）：
+正式比賽由主辦方結算，結果在隔天的 DataPack 裡。試跑時要自己模擬，`dry_run.py` 的 `settle()` 是這樣算的（兩種引擎都一樣）：
 
 ```python
 from dplan.core.simulate import BUY_FEE_RATE, SELL_FEE_RATE, SELL_TAX_RATE  # 0.1425%、0.1425%、0.3%
@@ -171,7 +203,7 @@ nav = cash + sum(shares * close for 每檔持股)            # 用當天收盤�
 
 ---
 
-## 新聞事實的輸入檔格式（放在 `runs/<日期>/`；agent 可以沒有，llm 引擎一定要有）
+## 新聞事實的輸入檔格式（放在 `runs/<日期>/`，可以沒有）
 
 **`sources.json`**：官方 schema 的 sources 清單，每筆至少要有 `source_id`、`authority`、`url`、`content_as_of`。
 

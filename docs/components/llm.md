@@ -15,7 +15,7 @@
 
 **讀不出來的答案也會重問：** 模型偶爾會把數字寫成一長串 `0000…`，答案被截斷、JSON 不完整。每次呼叫的輸出上限是思考預算 + 16,384 token，失控的輸出會早點被截斷；`ask_checked` 把這種答案當成一次被退回，附上「數字最多 4 位小數」的提醒重問。因為 temperature 是 0，原封不動重問只會得到一樣的結果，所以一定要改提示詞。讀不出來的那次呼叫沒有 token 紀錄，不會算進 `agent_metadata`。
 
-**思考（thinking）：** 預設不思考、直接作答。需要算數的階段可以在 `config/settings.yaml` 的 `llm.thinking_budget` 給思考預算，例如 `decision: 4096`（目前只開給 DecisionModule，因為它要把十幾筆權重變化加總、對上現金額度）。思考 token 算在輸出 token 裡計費；實測 DecisionModule 每次多用約 2,000–3,000 個輸出 token，但通常一次就通過。呼叫時用 `stage=` 指定階段名稱（`market_view`、`inferences`、`decision`），`ask_checked` 會自動帶上。
+**思考（thinking）：** 預設不思考、直接作答。可以在 `config/settings.yaml` 的 `llm.thinking_budget` 給某個階段思考預算，目前是 `review: 4096`。思考 token 算在輸出 token 裡計費。呼叫時用 `stage=` 指定階段名稱（目前只有 `review`），`ask_checked` 會自動帶上。
 
 ## 怎麼用
 
@@ -32,7 +32,7 @@ result.input_tokens    # 給 agent_metadata 用
 result.model_version
 ```
 
-完整範例見 `scripts/demo_llm.py`：預設離線執行（`FakeLLMClient`），加 `--live` 改呼叫真實模型。
+測試時可以用 `dplan.llm.fake.FakeLLMClient` 代替真實模型，它會依序回傳事先給好的答案。確認連線用 `python -m dplan.llm --ping`。
 
 ## 第一次設定（Vertex AI）
 

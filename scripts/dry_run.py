@@ -9,9 +9,8 @@ from; the module states pass from day to day through the run's folder, as in the
 The last day's plan is settled the same way, so the summary covers every plan made.
 
 Engines (dplan.pipeline): agent (default) = quant models + the LLM review, calling the model in
-config/settings.yaml once or more a day; quant = no LLM; llm = the old pure-LLM engine, which
-gets sources and observations generated from exchange quotes (a stand-in for the teammates).
-agent and quant need the TEJ export through the day before the last trade date.
+config/settings.yaml once or more a day; quant = no LLM. Both need the TEJ export through the day
+before the last trade date. No news facts are given: the review sees the quant report only.
 
 Each run writes to its own folder, runs/dryrun/<engine>_<day1>/, never to the real runs/.
 The model may remember how past dates turned out: an agent dry run checks that the pipeline
@@ -35,9 +34,9 @@ from dplan.market_data import (
     is_trading_day,
     previous_trading_day,
 )
-from dplan.models import DPlan, Observation, load_dplan, load_portfolio_context, load_universe
+from dplan.models import DPlan, load_dplan, load_portfolio_context, load_universe
 from dplan.paths import RUNS_DIR
-from dplan.pipeline import ObservationStage, PipelineError, run_pipeline
+from dplan.pipeline import PipelineError, run_pipeline
 from dplan.quant.day import QUANT_ERRORS
 from dplan.settings import load_settings
 
@@ -67,68 +66,6 @@ def last_trading_days(day: date, n: int) -> list[date]:
 def quotes_of(day: date) -> DailyQuotes:
     # Dry runs of past dates: skip stocks not listed yet under their code, with a warning.
     return get_daily_quotes(day, universe, allow_unlisted=True)
-
-
-# --- Inputs a real day would get from the teammate and the backend -----------------------------
-
-
-def write_sources_and_observations(trade_date: date) -> None:
-    """sources.json (the two exchanges) and observations.json (market breadth + one per
-    AI-chain stock: close, 1-day and 5-day change, trading value against its 5-day average)."""
-    days = last_trading_days(trade_date, 6)  # T-1 and the 5 trading days before it
-    quotes = [quotes_of(d) for d in days]
-    today, yesterday, five_ago = quotes[0], quotes[1], quotes[5]
-
-    def pct_change(ticker: str, before: DailyQuotes) -> float:
-        return round((today.quotes[ticker].close / before.quotes[ticker].close - 1) * 100, 2)
-
-    as_of = f"{days[0]}T14:30:00+08:00"
-    sources = [
-        {"source_id": "S1", "authority": "twse", "url": today.urls[0], "content_as_of": as_of},
-        {"source_id": "S2", "authority": "tpex", "url": today.urls[1], "content_as_of": as_of},
-    ]
-
-    traded = [t for t in universe.tickers if all(t in q.quotes for q in quotes)]
-    changes = [pct_change(t, yesterday) for t in traded]
-    up = sum(1 for c in changes if c > 0)
-    observations = [
-        Observation(
-            obs_id="O1",
-            source_ref=["S1", "S2"],
-            topic="tw_market",
-            statement=f"{days[0]} 股票池 {len(traded)} 檔中 {up} 檔上漲，"
-            f"平均漲跌 {mean(changes):+.2f}%",
-            values={"up_count": up, "avg_chg_pct": round(mean(changes), 2)},
-        )
-    ]
-    for stock in universe.stocks:
-        ticker = stock.ticker
-        if stock.ai_chain is None or ticker not in traded:
-            continue
-        close = today.quotes[ticker].close
-        one_day, five_day = pct_change(ticker, yesterday), pct_change(ticker, five_ago)
-        ratio = round(
-            today.quotes[ticker].value / mean(q.quotes[ticker].value for q in quotes[1:]), 2
-        )
-        observations.append(
-            Observation(
-                obs_id=f"O{len(observations) + 1}",
-                source_ref=["S1" if stock.market == "twse" else "S2"],
-                topic="stock_quote",
-                statement=f"{stock.name}（{ticker}，{stock.ai_chain}）收 {close:g} 元，"
-                f"日漲跌 {one_day:+.2f}%，5 日漲跌 {five_day:+.2f}%，"
-                f"成交金額為前 5 日平均的 {ratio:g} 倍",
-                values={"close": close, "chg_1d_pct": one_day, "chg_5d_pct": five_day,
-                        "value_ratio_5d": ratio},
-            )
-        )  # fmt: skip
-
-    day_dir = RUNS / trade_date.isoformat()
-    day_dir.mkdir(parents=True, exist_ok=True)
-    (day_dir / "sources.json").write_text(json.dumps(sources, indent=2), encoding="utf-8")
-    stage = ObservationStage(observations=observations)
-    (day_dir / "observations.json").write_text(stage.model_dump_json(indent=2), encoding="utf-8")
-    print(f"  inputs: {len(sources)} sources, {len(observations)} observations")
 
 
 # --- Settlement: what the organizer does after the close --------------------------------------
@@ -202,8 +139,6 @@ def plan_of(day: date) -> DPlan:
 
 def run_day(day: date, datapack: Path | None, engine: str) -> bool:
     print(f"\n=== {day} " + ("(all cash)" if datapack is None else f"(from {datapack.name})"))
-    if engine == "llm":
-        write_sources_and_observations(day)
     report = run_pipeline(
         day,
         engine=engine,
@@ -267,7 +202,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--day1", type=date.fromisoformat, default=date(2026, 9, 15))
     parser.add_argument("--days", type=int, default=2, help="number of trading days to run")
-    parser.add_argument("--engine", default="agent", choices=["agent", "quant", "llm"])
+    parser.add_argument("--engine", default="agent", choices=["agent", "quant"])
     args = parser.parse_args()
     RUNS = RUNS_DIR / "dryrun" / f"{args.engine}_{args.day1}"
 

@@ -9,18 +9,16 @@ python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # 比賽�
 python -m dplan.pipeline --date 2026-10-15 --initial                  # 賽前試跑：全現金
 python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning     # 從某一段重跑
 python -m dplan.pipeline --date 2026-10-28 --engine quant ...         # 不經 LLM 審查（技術失敗時的備案）
-python -m dplan.pipeline --date 2026-10-28 --engine llm ...           # 舊的純 LLM 流程
 ```
 
 結束代碼 `0` 代表 Validator 通過、可以上傳；`2` 代表沒通過或某一段出錯，看 `validation.txt` 或錯誤訊息，修正後重跑。
 
-## 三種引擎
+## 兩種引擎
 
 | 引擎 | 階段 | 誰決定交易 |
 |---|---|---|
 | `agent`（預設） | `context` → `quant` → `review` → `reasoning` → `assemble` | 量化模型產出計畫，LLM 在允許的選項內調整（[review.md](review.md)） |
 | `quant` | `context` → `quant` → `reasoning` → `assemble` | 只有量化模型（[quant.md](quant.md)），全程是程式；review 技術失敗時的備案 |
-| `llm` | `context` → `analysis` → `decision` → `assemble` | 舊的純 LLM 流程（[market_inferencer.md](market_inferencer.md)、[decision.md](decision.md)） |
 
 ## 每一段讀寫的檔案（都在 `runs/<日期>/`）
 
@@ -30,8 +28,6 @@ python -m dplan.pipeline --date 2026-10-28 --engine llm ...           # 舊的�
 | `quant` | context、datapack、TEJ（`data/tej/`）、前一個交易日的 `quant/next_*_state.json` | `quant/`（各模組結果、明天的狀態、`quant_plan.json`）、`run.json`（開始時間） |
 | `review`（agent） | context、`quant/quant_plan.json`、`observations.json` + `sources.json`（新聞，可以沒有）、前一天的 `review/next_review_state.json` | `review.json`（LLM 的選擇和理由、呼叫紀錄、被退回的答案）、`review/`（用選擇重跑的計畫、明天的審查狀態） |
 | `reasoning` | context、計畫（agent：`review/quant_plan.json`；quant：`quant/quant_plan.json`）、T-1 行情快取 | `reasoning.json`（D-Plan 各層、委託、ConstraintChecker 結果） |
-| `analysis`（llm） | context、`sources.json`、`observations.json` | `market_analysis.json`、`run.json` |
-| `decision`（llm） | context、market_analysis | `decisions.json` |
 | `assemble` | 上面引擎產出的檔案 | `D-Plan_<team_id>_<日期>.json` |
 | （一定會跑） | D-Plan、context | `validation.txt` |
 
@@ -41,7 +37,7 @@ python -m dplan.pipeline --date 2026-10-28 --engine llm ...           # 舊的�
 
 ## 在程式裡
 
-範例：`python scripts/demo_review.py`（agent 的 review 階段）、`python scripts/demo_quant_pipeline.py`（量化引擎）、`python scripts/demo_pipeline.py`（LLM 引擎）
+範例：`scripts/dry_run.py`，每天呼叫一次 `run_pipeline`（執行方法見 [Codebook](../codebook.md)）
 
 ```python
 from dplan.pipeline import run_pipeline

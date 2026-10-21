@@ -8,11 +8,11 @@ LLM 做完決策之後、組裝 D-Plan 之前的檢查。它會做三件事：
 2. 模擬成交，這裡**有算手續費**。
 3. 用**內部緩衝**（比官方嚴）跑所有規則。
 
-不合格的話，把違規清單交回給 DecisionModule，讓 LLM 依清單修正後重寫，最多重試 3 次。
+reasoning 階段寫好 D-Plan 的各層後由它檢查；不合格的話 pipeline 停下來，把違規清單印出來並寫在 `reasoning.json`。
 
 ## 怎麼用
 
-範例：`python scripts/demo_constraints.py`
+範例：`scripts/dry_run.py`（呼叫方式見 [Codebook](../codebook.md)）
 
 ```python
 from dplan.constraints import check_constraints

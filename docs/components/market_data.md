@@ -15,7 +15,7 @@ python -m dplan.context --date 2026-10-28 --datapack datapack.json   # 比賽期
 python -m dplan.context --date 2026-10-15 --initial                  # 賽前試跑：全現金
 ```
 
-範例：`python scripts/demo_context.py`
+範例：`scripts/dry_run.py`（呼叫方式見 [Codebook](../codebook.md)）
 
 ## DataPack（`datapack`）
 

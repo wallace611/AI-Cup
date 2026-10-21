@@ -86,7 +86,7 @@ easy to audit during the code review after the preliminary round.
 
 ## 4. Pipeline
 
-Three engines share the context, assemble and validate stages (`--engine`, default `agent`).
+Two engines share every stage but the review (`--engine`, default `agent`).
 
 **agent (default):** the quant models of `docs/spec/` plan; an LLM then reviews the plan stock by
 stock (`dplan.review`, stage `review` between quant and reasoning). It picks one of the choices
@@ -117,30 +117,6 @@ reasoning [code]   sources, observations, market_view, inferences (the LLM's tex
 assemble  [code]   -> runs/<date>/D-Plan_<team_id>_<date>.json (agent_metadata: provider other)
       ▼
 Validator [code]   -> runs/<date>/validation.txt
-```
-
-**llm:** the pure-LLM version, kept as the base of the news layer:
-
-```
-DataPack (downloaded by hand from the backend: holdings, cash, NAV after T-1)
-      │  + T-1 closes from TWSE / TPEx (data/market/<T-1>.json) + active ETF holdings
-      ▼
-context [code]                  -> runs/<date>/datapack.json (copy) + portfolio_context.json
-SourceModule (owned by teammate, out of scope here)
-      │  runs/<date>/sources.json
-      ▼
-ObservationModule  [LLM]        -> runs/<date>/observations.json
-      ▼
-MarketInferencer   [LLM]        -> runs/<date>/market_analysis.json (+ run.json: start time)
-      ▼                             (stage 1: market_view, stage 2: per-stock inferences)
-DecisionModule     [LLM] <──┐   -> runs/<date>/decisions.json (decisions, no_trade, orders,
-      ▼                     │ invalid (with reasons, max 3 retries)   simulation, LLM calls)
-ConstraintChecker  [code] ──┘   (generates the orders with the official formula)
-      ▼ valid
-Assembler          [code]       -> runs/<date>/D-Plan_<team_id>_<date>.json
-      ▼
-Validator          [code]       -> runs/<date>/validation.txt
-                                   pass: a human uploads the file / fail: fix the cause, re-run
 ```
 
 Rules for the pipeline:
@@ -181,15 +157,13 @@ Rules for the pipeline:
 │   ├── core/                   # shared deterministic logic: proposal (TradeProposal), report,
 │   │                           #   limits, simulate, decision_rules, rules, active_share
 │   ├── llm/                    # LLMClient interface + providers; checked.py: ask, check, re-ask
-│   ├── briefing.py             # prompt text blocks: strategy, portfolio, observations, history
+│   ├── briefing.py             # prompt text blocks: strategy, observations
 │   ├── market_data.py          # trading calendar + T-1 quotes (close, volume, value) per stock
 │   ├── datapack.py             # the organizer's DataPack -> PortfolioContext
 │   ├── context.py              # DataPack (or all cash) + T-1 closes -> PortfolioContext
 │   ├── drift.py                # days each holding has been over its cap (from runs/ history)
 │   ├── etf_holdings.py         # active ETF holdings from MoneyDJ -> data/active_etfs/<code>_<date>.json
-│   ├── observation.py
-│   ├── market_inferencer.py
-│   ├── decision.py
+│   ├── review.py               # the review stage [LLM]: choices per stock, checked and re-planned
 │   ├── constraints.py          # core.rules with INTERNAL_LIMITS and fees
 │   ├── orders.py
 │   ├── assembler.py
@@ -197,11 +171,11 @@ Rules for the pipeline:
 │   │                           #   CLI: python -m dplan.validator <files> [--context ctx.json]
 │   ├── fallback.py             # manual last-resort no-trade plan
 │   ├── quant/                  # the quant models: buy, hold, trim, sell, swap (+ basket,
-│   │                           #   state, data, pool, rank, config), compliance, day (the quant
-│   │                           #   stage), reasoning (the reasoning stage)
-│   └── pipeline.py             # entry point: python -m dplan.pipeline (quant engine: context,
-│                               #   quant, reasoning, assemble; llm engine: context, analysis,
-│                               #   decision, assemble; validation always runs)
+│   │                           #   state, data, pool, rank, config), compliance, review (the
+│   │                           #   review's rules), day (the quant stage), reasoning
+│   └── pipeline.py             # entry point: python -m dplan.pipeline (agent engine: context,
+│                               #   quant, review, reasoning, assemble; quant engine: the same
+│                               #   without review; validation always runs)
 ├── runs/                       # per-day artifacts (git-ignored except samples)
 └── tests/
 ```
@@ -229,33 +203,25 @@ and `content_as_of` / `fetched_at` (for the look-ahead check).
 - After the LLM call, verify in code that every number in `values` actually appears in the
   referenced source content. Drop or flag observations that fail this check.
 
-### 6.3 MarketInferencer [LLM, two stages in one module]
+### 6.3 Quant stage [code]
 
-- Stage 1 produces `market_view`: `basis_refs`, `logic`, `regime`, `stance`, `posture`
-  (`net_exposure_intent`, `target_cash_pct_range`), `counter_evidence`.
-- Stage 2 produces `inferences`. The stage-1 `posture` must be passed explicitly into the
-  stage-2 prompt as a binding commitment, not as loose context.
-- Inputs also include `config/etf_strategy.yaml` and a short summary of the last 3 D-Plans
-  (to avoid flip-flopping; every round trip costs about 0.585%).
-- Code assigns the inference ids and checks every answer (refs exist, cash range within the
-  internal limits, every holding covered by an inference). A failing answer is sent back with the
-  problems (up to two re-asks per stage) (`dplan.llm.checked`). Each inference also records the tickers it covers
-  (`inference_tickers`, internal) for the DecisionModule.
+The five modules of `docs/spec/` (`dplan.quant`), run every day on the TEJ export, each reading its
+state from the newest earlier day under `runs/` (never today's own files). The first day (a
+DataPack without settlement date, all cash) is the initial build and ignores earlier states.
+The plan is then checked with the shared rules (`dplan.quant.compliance`). Parameters are in
+`config/quant/`; the portfolio limits are `core.limits.INTERNAL_LIMITS`.
 
-### 6.4 DecisionModule [LLM]
+### 6.4 Review stage [LLM]
 
-- Inputs: market_view, inferences, PortfolioContext (holdings, cash, NAV, weights), universe.
-- Output: `decisions` (BUY / ADD / TRIM / SELL_ALL with `target_weight` and `inference_refs`)
-  and `no_trade_decisions`.
-- Every holding from yesterday must appear in exactly one of the two lists.
-- A sell whose purpose is to fund a buy must set `funding_for` to the BUY/ADD decision ids.
-- On retry, the previous output and the ConstraintChecker violation list are appended to the prompt.
-- The model answers per ticker and never sees or writes ids: code assigns D1.., maps
-  `funding_for` tickers to ids, checks that each decision cites an inference about its stock,
-  and rejects decisions that produce no order.
-- Code computes the allowed net buying (buys − sells) from today's cash, the declared cash range
-  and the intent, and states it in the prompt; a cash or direction violation comes back with a
-  `[BUDGET]` line saying how much to cut or add (`net_flow_budget`).
+- Inputs: the quant plan stock by stock (facts with their ids, what the plan does and why, the
+  choices allowed), the news facts (`observations.json`, optional), `config/etf_strategy.yaml`.
+- Output per stock: a choice, the fact ids it relies on (always its own), the reasoning text;
+  plus the market view's text. The model never writes ids, weights or shares.
+- Code checks every answer (coverage, allowed choices, fact ids, at most 5 changes) and plans
+  again with the choices (`plan_day` with SWAP overrides); a plan that breaks a rule sends the
+  answer back with the reason. Up to three answers (`dplan.llm.checked`).
+- Posture, decisions and orders come from code; the model's texts become the market view's text
+  and the reviewed stocks' inferences.
 
 ### 6.5 ConstraintChecker [code]
 
@@ -356,8 +322,8 @@ class LLMClient(Protocol):
 - Providers live in `src/dplan/llm/`. The active provider and model are set in `settings.yaml`.
 - Default: Gemini on Vertex AI. Keep a second provider implemented for emergencies.
 - Temperature 0 for every call. Record input/output tokens for `agent_metadata`.
-- No thinking by default. A stage that must do arithmetic gets a thinking budget in
-  `settings.yaml` (`llm.thinking_budget`, currently `decision: 4096`); calls pass `stage=`.
+- No thinking by default. A stage may get a thinking budget in `settings.yaml`
+  (`llm.thinking_budget`, currently `review: 4096`); calls pass `stage=`.
 - Prompts live in `prompts/` as files, never as inline strings. Changing a prompt, a model, or a
   decision parameter is a code change and must produce a new commit (new `code_version`).
 
@@ -392,6 +358,10 @@ not what its output looks like: a short top-to-bottom script of numbered steps, 
 plus the one or two calls a caller would write, with a `print` only where it helps. No helper
 functions, formatting tables, argparse or exhaustive error tours; that belongs in the tests.
 
+Once the team knows a component, its demo may be deleted to keep `scripts/` clean (the demos of
+everything built up to 2026-10-21 were): do not bring those back. Component pages then point to
+`docs/codebook.md` and `scripts/dry_run.py`, the complete worked example, instead of a demo.
+
 ---
 
 ## 9. Commands
@@ -407,11 +377,9 @@ python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (
 python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
 python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning   # resume from a stage
 python -m dplan.pipeline --date 2026-10-28 --engine quant ...   # without the LLM review
-python -m dplan.pipeline --date 2026-10-28 --engine llm ...   # the old pure-LLM engine
-python scripts/demo_quant_chain.py         # quant models over real TEJ days, from all cash
 python scripts/dry_run.py --day1 2026-09-15 --days 10   # real days from all cash, settled at
                                            #   the day's VWAP, states day to day, then a summary
-                                           #   (--engine agent|quant|llm; runs/dryrun/<engine>_<day1>/)
+                                           #   (--engine agent|quant; runs/dryrun/<engine>_<day1>/)
 ```
 
 ---
@@ -422,10 +390,10 @@ python scripts/dry_run.py --day1 2026-09-15 --days 10   # real days from all cas
 2. OrderGenerationModule and ConstraintChecker with unit tests.
 3. Market data, DataPack -> PortfolioContext (replaces the planned ledger).
 4. Assembler, plus the fallback no-trade plan command.
-5. LLMClient + ObservationModule, using sample `sources.json` from the teammate.
-6. MarketInferencer, then DecisionModule with the retry loop.
+5. LLMClient, with the check-and-re-ask loop.
+6. The quant modules (BUY, HOLD, TRIM, SELL, SWAP), then the review stage.
 7. `pipeline.py`: one command that runs every stage for a date and stops at the Validator.
-8. Dry runs on real market days before 2026-10-26.
+8. Dry runs on real market days before 2026-10-26 (`scripts/dry_run.py`).
 
 ---
 

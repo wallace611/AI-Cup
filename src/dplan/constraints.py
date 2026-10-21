@@ -1,8 +1,9 @@
-"""ConstraintChecker [code]: check the DecisionModule's output before a D-Plan is assembled.
+"""ConstraintChecker [code]: check the decisions before a D-Plan is assembled.
 
 It generates the orders with the official formula, simulates the portfolio at T-1 closes with
-fees included, and runs every shared rule with the internal (tighter) limits. Failures come
-back as a structured list that the DecisionModule appends to its retry prompt.
+fees included, and runs every shared rule with the internal (tighter) limits. The reasoning
+stage (dplan.quant.reasoning) calls it; failures come back as a structured list, and the
+pipeline stops with them.
 """
 
 from collections import Counter
@@ -33,7 +34,7 @@ class ConstraintResult(BaseModel):
         return self.report.clean
 
     def feedback(self) -> str:
-        """Blocking violations, one per line, for the DecisionModule's retry prompt."""
+        """Blocking violations, one per line, for the person running the pipeline."""
         return "\n".join(f"- [{f.rule_id}] {f.message}" for f in self.report.blocking())
 
 
@@ -49,7 +50,7 @@ def check_decision_refs(
     """Decision ids are unique and every reference points to something that exists.
 
     The Validator checks the same on the final file (ID_FORMAT, REF_ORPHAN); catching it here
-    lets the DecisionModule fix it on retry.
+    stops the pipeline before a D-Plan is assembled.
     """
     findings = []
     dupes = sorted(i for i, n in Counter(d.decision_id for d in decisions).items() if n > 1)

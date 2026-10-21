@@ -11,7 +11,7 @@
 
 ## 怎麼用
 
-範例：`python scripts/demo_orders.py`
+範例：`scripts/dry_run.py`（呼叫方式見 [Codebook](../codebook.md)）
 
 ```python
 from dplan.orders import generate_orders, target_shares

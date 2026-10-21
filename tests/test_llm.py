@@ -87,12 +87,12 @@ def test_request_uses_temperature_zero_and_the_json_schema() -> None:
 
 def test_thinking_budget_applies_only_to_the_configured_stage() -> None:
     ok = '{"ok": true, "value": 7}'
-    client, models, _ = gemini(response(ok), response(ok), thinking_budget={"decision": 4096})
-    client.generate_structured("hello", Answer, stage="decision")
-    client.generate_structured("hello", Answer, stage="market_view")
-    decision, market_view = (call["config"] for call in models.calls)
-    assert decision.thinking_config.thinking_budget == 4096
-    assert market_view.thinking_config is None  # not listed: answers without thinking
+    client, models, _ = gemini(response(ok), response(ok), thinking_budget={"review": 4096})
+    client.generate_structured("hello", Answer, stage="review")
+    client.generate_structured("hello", Answer, stage="other")
+    review, other = (call["config"] for call in models.calls)
+    assert review.thinking_config.thinking_budget == 4096
+    assert other.thinking_config is None  # not listed: answers without thinking
 
 
 def test_output_not_matching_the_schema_raises() -> None:

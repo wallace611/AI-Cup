@@ -15,7 +15,7 @@
 
 ## 怎麼用
 
-範例：`python scripts/demo_validator.py`
+範例：pipeline 每次最後都會跑它，結果在 `runs/<日期>/validation.txt`；單獨驗證一份檔案用 `python -m dplan.validator <檔案> --context <portfolio_context.json>`
 
 命令列：
 
