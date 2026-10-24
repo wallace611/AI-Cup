@@ -17,6 +17,6 @@
     "max_opportunity_sell_weight": 0.10,
     "max_allocation_steps": 200000,
     "compliance_cash_ratio": 0.22,
-    "initial_build_holdings": 22
+    "initial_build_holdings": 20
   }
 }

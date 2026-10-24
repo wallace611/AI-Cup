@@ -1,17 +1,38 @@
-# Source: docs/rules/玉山挑戰賽_ETF投資策略說明文件_AI瓶頸動能_完成版.docx
-# name / theme / philosophy are copied verbatim from the submitted document and must stay in
-# sync with it. Everything below `ai_chain` is a structured restatement used in prompts.
+# 主動 AI 族群輪動領漲狙擊｜交易策略敘述（2026-10-24）
+# 舊版「AI 供應鏈瓶頸動能」策略背景已更新為現行量化模型的實際研究方法。
+# 本檔提供 LLM REVIEW 策略背景，不是交易參數的唯一真相來源。
+# BUY/HOLD/TRIM/SELL/SWAP/REVIEW 的數值、訊號、交易限制仍以 config/quant/*.json
+# 與 src/dplan/quant/*.py 的實作為準；官方 ETF 申報策略若尚未變更，須另行核對一致性。
+# briefing.strategy_text() 目前讀取 name/theme/philosophy/factors/risk_off_behavior。
 
-name: 主動 AI 供應鏈瓶頸動能
+name: 主動 AI 族群輪動領漲狙擊
 
-theme: 聚焦 AI 基礎建設供應鏈，動態布局當下最稀缺且具強勢動能之關鍵瓶頸環節
+theme: >-
+  以台灣 AI、半導體及相關供應鏈為研究主軸，使用固定 106 檔研究池、12 個主族群，
+  透過族群相對強度與加速度辨識資金與價格動能的領先方向，再以個股殘差動能、
+  趨勢品質、法人買盤及已公布營收，篩選具相對領漲能力且進場位置合理的股票；
+  依持股健康、弱化風險及資金配置規則動態續抱、減碼、出清或換股。
 
 philosophy: >-
-  本 ETF 聚焦台灣 AI 基礎建設供應鏈，將晶片與 ASIC、先進封裝與測試、PCB／CCL、AI 伺服器、散熱與電源、網路與光通訊及半導體設備等環節納入候選池。AI
-  Agent 綜合股價動能、相對大盤 Alpha、成交量與籌碼、產業趨勢及基本面，辨識當下最稀缺且資金動能最強的供應鏈瓶頸，動態提高其配置。當市場風險升高或瓶頸動能轉弱時，降低高波動
-  AI 部位，轉向較穩健的 AI 核心持股並適度提高現金，以兼顧短期成長機會與下檔風險控制。
+  本策略採「族群轉強 → 個股領先 → 進場確認 → 持股管理 → 資金輪動」的系統化流程。
+  研究背景固定為 buy_universe_106.csv 所定義的 106 檔、12 個主族群，而非只依
+  ai_chain 標籤限制買進；所有交易仍須落在競賽允許的股票名單內。BUY 先計算族群
+  強度 H：20 日相對母池超額報酬、近 5 日相對強度加速度、成交金額占比熱度變化、
+  外資與投信買賣超相對成交額、以及站上 20 日均線的族群廣度。再計算個股強度 L：
+  扣除母池及同族群共同波動後的 20／5 日殘差動能、以 ATR 標準化的突破與趨勢效率、
+  上下漲日成交額、外資與投信支持及其持續性、與已公開的近三月營收年增和單月成長加速。
+  依現行 BUY 設定，總分由折減後族群 H 占 40%、個股 L 占 60% 組成，個股過熱另扣分；
+  高分僅是候選排序，還必須通過資料完整性、族群領先、個股領先、突破與避免過度追價等門檻。
+  HOLD 不要求持股每天重新突破，允許有限的正常拉回觀察；TRIM 依弱化嚴重度分級降低曝險，
+  SELL 對硬風險、持續嚴重弱化或最高級減碼後未恢復的股票建立出清意圖；SWAP 在交易成本、
+  冷卻期、持股檔數、現金及個股／族群權重限制下，將資金轉往更具優勢的候選。
+  需區分嚴格 BUY 候選與因合規或首日建倉而採用的較寬鬆補足標的，不應把後者誤稱為
+  完整通過領漲突破訊號。LLM REVIEW 以量化結果為預設基準，只能在程式允許的動作範圍內，
+  依可核對、當時已知的證據提出有限調整；新聞或投資敘事不能取代因子分數、硬風險與合規要求。
+  本策略意在辨識已確認的相對強勢並管理下檔風險，不保證預測下一個轉強族群或產生超額報酬，
+  因子權重與交易門檻仍須接受樣本外回測及交易成本驗證。
 
-# Supply-chain segments that form the candidate pool. Keys match `ai_chain` in data/universe.json.
+# 保留原有 ai_chain 分類標籤供相容與策略描述參考；不視為現行 BUY 的強制篩選清單。
 ai_chain:
   - chip_asic
   - packaging_test
@@ -21,16 +42,23 @@ ai_chain:
   - networking_optical
   - semi_equipment
 
-# Factors the agent combines to find the current bottleneck.
+# 這些條目由 briefing.strategy_text() 送進 LLM；與 BUY 的真實因子維持一致。
 factors:
-  - 股價動能
-  - 相對大盤 Alpha
-  - 成交量與籌碼
-  - 產業趨勢
-  - 基本面
+  - 族群相對強度 RS20（相對固定 106 檔母池）
+  - 族群相對強度加速度 ACC5
+  - 族群成交額占比熱度 Heat（非淨資金流入）
+  - 族群外資與投信相對成交額 Flow
+  - 族群廣度 Breadth（站上 MA20 的成員比例）
+  - 個股殘差動能 RM20／RM5（扣除母池及同族群共同波動）
+  - 趨勢品質（20 日突破／ATR、效率、上漲下跌日成交額）
+  - 個股投信／外資買賣超與連續性
+  - 已公開營收（近三月年增率、單月與近三月成長差）
+  - 進場條件與過熱懲罰（資料 Ready、GroupOK、LeaderOK、EntryOK）
 
-# Risk behavior stated in the philosophy.
 risk_off_behavior:
-  - 降低高波動 AI 部位
-  - 轉向較穩健的 AI 核心持股
-  - 適度提高現金
+  - 先依 HOLD 的健康分數、均線與高點回落檢查是否轉弱，正常拉回不直接出清
+  - 依 TRIM 的弱化嚴重度及權重超限條件分級減碼，不將一般減碼誤認為完全出清
+  - 遇 SELL 硬風險或持續嚴重弱化時優先處理出清意圖，不由 LLM 任意延後硬風險
+  - 依 SWAP 管理持股檔數、現金配置、換股成本與冷卻期，優先使用完整 BUY 領漲候選
+  - 合規補足與首日建倉如採較寬鬆候選，須與一般 BUY 訊號明確區別
+  - 所有委託皆須經整張股數、可用現金、正式投資限制及 D-Plan 驗證

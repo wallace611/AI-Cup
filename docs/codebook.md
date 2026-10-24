@@ -51,7 +51,7 @@ python scripts/dry_run.py --day1 2026-09-15 --days 10 --engine quant   # 不呼�
 
 - **執行前要有：**
   - `data/tej/` 的 TEJ 匯出檔，要涵蓋到最後一個交易日的前一天；
-  - agent 引擎還要設好環境變數 `GOOGLE_API_KEY`；
+  - agent 引擎還要設好 LLM 金鑰的環境變數（Azure OpenAI 是 `AZURE_OPENAI_API_KEY`，Gemini 是 `GOOGLE_API_KEY`）；
   - 第一次跑某段日子時要能連網，會下載並快取交易所行情。
 - **結果寫在** `runs/dryrun/<引擎>_<第一天>/`：每一天一個資料夾，內容和正式執行的 `runs/<日期>/` 一樣。另有每天模擬出的 `datapack_<日期>.json`。不會碰到正式的 `runs/`。
 - **最後印出的總結：** 每天的市場判斷、委託筆數、收盤後 NAV、當日報酬、現金比、持股檔數、review 改了什麼，以及總報酬和同期 150 檔等權重的比較、總 token 用量。
@@ -229,4 +229,4 @@ Path("runs/2026-10-28/observations.json").write_text(stage.model_dump_json(inden
 | `values` | 只能放數字 |
 | `topic` | 小寫英文、數字、底線 |
 
-如果 observations 是用 LLM 產生的，`ObservationStage(llm_calls=[...])` 要記下每次呼叫的 token，才會算進 D-Plan 的 `agent_metadata`。**一份 D-Plan 只能有一家模型供應商**，所以要和 agent 用同一家（目前是 Gemini）。
+如果 observations 是用 LLM 產生的，`ObservationStage(llm_calls=[...])` 要記下每次呼叫的 token，才會算進 D-Plan 的 `agent_metadata`。**一份 D-Plan 只能有一家模型供應商**，所以要和 agent 用同一家（`config/settings.yaml` 的 `llm.provider`）。
