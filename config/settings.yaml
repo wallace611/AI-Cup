@@ -5,7 +5,7 @@
 team_id: TEAM_11381
 
 llm:
-  provider: gemini
+  provider: openai
   # Model id. Not pre-filled on purpose: list what your account can use with
   #   python -m dplan.llm --list-models
   # then put the chosen id here.
