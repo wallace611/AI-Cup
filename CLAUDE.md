@@ -141,7 +141,8 @@ Rules for the pipeline:
 ├── data/
 │   ├── universe.json           # 150 tickers with market (twse/tpex) and sector
 │   ├── buy_universe_106.csv    # the quant models' research pool (106 of the 150, 12 groups)
-│   ├── tej/                    # TEJ exports (git-ignored), re-exported in full every day
+│   ├── tej/                    # TEJ exports: <dataset>.zip, split by tejprep into
+│   │                           #   <dataset>/<code>_<dataset>.csv, re-exported in full every day
 │   ├── active_etfs/            # etf_list.json + daily holdings <code>_<as_of>.json, for Active Share
 │   ├── market/                 # cached daily quotes of the universe, one file per market date
 │   ├── trading_holidays.json   # market-closed dates (TWSE holiday schedule)
@@ -176,6 +177,8 @@ Rules for the pipeline:
 │   └── pipeline.py             # entry point: python -m dplan.pipeline (agent engine: context,
 │                               #   quant, review, reasoning, assemble; quant engine: the same
 │                               #   without review; validation always runs)
+├── src/tejprep/                # independent of dplan, standard library only: splits the TEJ
+│                               #   ZIPs into one CSV per stock (python -m tejprep)
 ├── runs/                       # per-day artifacts (git-ignored except samples)
 └── tests/
 ```
@@ -373,6 +376,7 @@ pytest                                    # all tests
 ruff check . && ruff format .
 python -m dplan.llm --list-models         # model ids the configured account can call
 python -m dplan.llm --ping                # one structured call with the configured model
+python -m tejprep                         # split the day's TEJ ZIPs in data/tej/ (before the pipeline)
 python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (nothing is submitted)
 python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
 python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning   # resume from a stage

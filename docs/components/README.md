@@ -11,6 +11,7 @@
 | [data.md](data.md) | 資料與設定檔 | 150 檔股票池、主動型 ETF 清單、我們的 ETF 策略 |
 | [models.md](models.md) | `dplan.models` | 所有模組之間傳遞資料用的格式（D-Plan、持股狀態、股票池） |
 | [pipeline.md](pipeline.md) | `dplan.pipeline` | **從這裡開始**：一個指令跑完一天，每一段寫到 `runs/<日期>/` |
+| [tejprep.md](tejprep.md) | `tejprep` | 每天把 TEJ 的四個 zip 拆成每檔股票一個檔案（獨立於 dplan） |
 | [quant.md](quant.md) | `dplan.quant` | 量化模型（BUY、HOLD、TRIM、SELL、SWAP）產出計畫，再寫成 D-Plan 的各層 |
 | [review.md](review.md) | `dplan.review`、`dplan.quant.review` | [LLM] 逐檔審查量化計畫，在程式允許的選項內調整，程式重跑計畫再檢查 |
 | [market_data.md](market_data.md) | `dplan.market_data`、`dplan.datapack`、`dplan.context` | 交易日曆、前一日收盤價、後台資料包，組出當天的持股狀態 |

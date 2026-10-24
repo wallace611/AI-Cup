@@ -15,6 +15,7 @@ llm:
   # as output. Stages not listed answer straight away.
   thinking_budget:
     review: 4096
+    decision: 4096
 
   gemini:
     # vertex : Vertex AI on a GCP project (billed to the project; the competition's token

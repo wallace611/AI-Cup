@@ -32,7 +32,7 @@
 |---|---|---|
 | Python 環境 | `conda activate ai-cup`，再 `pip install -r requirements.txt` | `pytest` 全部通過 |
 | 隊伍代號 | `config/settings.yaml` 的 `team_id` 是主辦方配發的代號 | 產出的檔名是 `D-Plan_<你的代號>_<日期>.json` |
-| TEJ 資料 | 四份匯出檔放進 `data/tej/`（見 §3.2） | `python scripts/dry_run.py --days 1 --engine quant` 跑得出來 |
+| TEJ 資料 | 四個 zip 放進 `data/tej/`，執行 `python -m tejprep`（見 §3.2） | `python scripts/dry_run.py --days 1 --engine quant` 跑得出來 |
 | LLM 金鑰 | 設定環境變數 `GOOGLE_API_KEY`。**不要寫進任何檔案或 commit** | `python -m dplan.llm --ping` 成功 |
 
 > 改了任何參數（`config/quant/*.json`、`config/settings.yaml`）、提示詞（`prompts/`）或程式，都算改版，**要先 commit 再正式跑**。`code_version` 會記錄 git 版本；有沒 commit 的改動時，pipeline 會警告。
@@ -48,7 +48,7 @@
 | 時間 | 事件 | 誰 |
 |---|---|---|
 | 10/27 約 14:30 後 | 證交所、櫃買中心公布 10/27 收盤行情 | 自動抓取 |
-| 10/27 TEJ 更新後 | 匯出四份 TEJ 資料（到 10/27 為止的完整歷史），放進 `data/tej/` | 人 |
+| 10/27 TEJ 更新後 | 匯出四份 TEJ 資料（到 10/27 為止的完整歷史），四個 zip 放進 `data/tej/`，執行 `python -m tejprep` | 人 |
 | 10/27 約 19:00 | 主辦方結算完成，後台可下載 **DataPack** | 人下載 |
 | 10/27 19:30 起 | **繳交時段開放** | |
 | 準備好就跑 | `python -m dplan.pipeline --date 2026-10-28 --datapack ...` | 人執行 |
@@ -69,7 +69,28 @@
 
 ### 3.2 TEJ 匯出檔（必要，每天更新）
 
-四個資料夾，每個資料夾裡每檔股票一個檔案，檔名是 `<代號>_<資料夾名稱>.csv`（UTF-8、逗號分隔）：
+**每天的步驟：**
+
+1. 從 TEJ 匯出四個資料集（**完整歷史**，不是只有新的一天），檔名改成下面這四個，放進 `data/tej/`，覆蓋前一天的 zip：
+   `調整股價.zip`、`未調整股價.zip`、`三大法人買賣超.zip`、`月營收盈餘.zip`
+2. 執行：
+   ```powershell
+   conda activate ai-cup
+   python -m tejprep
+   ```
+3. 看畫面上每個資料集的**最後日期**是不是 T-1（月營收是最新的月份），例如：
+   ```
+   三大法人買賣超: 106 stocks, 124,824 rows, last date 20261001 <- 三大法人買賣超.zip (20261024101432.csv)
+   月營收盈餘: 106 stocks, 6,280 rows, last date 202609 <- 月營收盈餘.zip (20261024101500.csv)
+   未調整股價: 106 stocks, 124,836 rows, last date 20261001 <- 未調整股價.zip (20261024101402.csv)
+   調整股價: 106 stocks, 124,836 rows, last date 20261001 <- 調整股價.zip (20261024101330.csv)
+   => 4 dataset(s) written to D:\AICup\data\tej
+   ```
+   日線資料集的最後日期不一樣時，會多印一行 `warning: the daily datasets end on different dates`，代表有一份沒匯出到同一天，要重新匯出那份。
+
+`tejprep` 把每個 zip 拆成每檔股票一個檔案，**整個資料夾一起取代**：先全部拆到暫存資料夾並讀回比對，四個都成功才換掉舊資料。任何一個 zip 有問題，畫面會顯示 `error: ...` 和 `nothing was replaced`，前一天的資料完全不動，修正 zip 後重跑即可。zip 拆完會保留，重跑結果一樣（說明見 `docs/components/tejprep.md`）。
+
+拆完的結果是四個資料夾，每個資料夾裡每檔股票一個檔案，檔名是 `<代號>_<資料夾名稱>.csv`（UTF-8、逗號分隔）：
 
 | 資料夾 | 例子 | 欄位 |
 |---|---|---|
@@ -78,7 +99,7 @@
 | `三大法人買賣超/` | `2330_三大法人買賣超.csv` | 證券代碼、年月日、外資買賣超市值(百萬)、投信買賣超市值(百萬) |
 | `月營收盈餘/` | `2330_月營收盈餘.csv` | 證券代碼、年月、營收發布日、單月營收(千元)、去年單月營收(千元)、近 3月累計營收(千元)、去年近 3月累計營收 |
 
-- **每次都要匯出完整歷史**（不是只有新的一天），並**用新檔取代舊檔**：每檔股票在每個資料夾只能有一個檔案，留著舊檔會報錯（`more than one file for ...`）。除權息後調整股價的歷史會全部重算，新舊混在一起就會出錯。
+- **每次都要匯出完整歷史**：除權息後調整股價的歷史會全部重算，所以 `tejprep` 每次都整份取代。不要手動把舊的個股檔放回資料夾：每檔股票在每個資料夾只能有一個檔案，否則量化模型讀取時會報錯（`more than one file for ...`）。
 - 106 檔研究池的每一檔，四個資料夾都要有檔案；少一個會報錯（`no file for ...`）。
 - 資料一定要涵蓋到 T-1，否則 quant 階段會停下來：`the TEJ export ends at ...; export through ... first`。
 - `data/tej/` 不進 git。
@@ -257,7 +278,8 @@ LLM 不寫權重和股數；posture（intent、現金區間）也由程式依最
 | `error: ... not settled yet` | DataPack 還沒結算，晚點重新下載 |
 | `TWSE has no data ...` | 收盤行情還沒公布，或那天不是交易日 |
 | `download failed after 3 attempts` | 交易所連線一直失敗（已自動重試 3 次）。過幾分鐘再重跑 |
-| `the TEJ export ends at ...` | TEJ 還沒匯出到 T-1，匯出後用 `--from-stage quant` 重跑 |
+| `the TEJ export ends at ...` | TEJ 還沒匯出到 T-1：重新匯出 zip、執行 `python -m tejprep`，再用 `--from-stage quant` 重跑 |
+| `python -m tejprep` 顯示 `error: ...` | zip 有問題（裡面不只一個 CSV、欄位數不對、找不到證券代碼欄位），訊息會指出哪一個 zip 和第幾行。舊資料沒有被動到，重新匯出那個 zip 後重跑 |
 | `the quant plan does not pass` | 計畫有未解決的問題或違反規則，原因在訊息和 `quant/quant_plan.json`。這代表模型或資料有問題，要查原因、修程式後重跑 |
 | `previous state ...`（`StateError`） | 前一天的狀態不能用：設定改過、隊伍代號不同，或拿到同一天的狀態。不要刪狀態檔來繞過，先查原因 |
 | `review: answer rejected after 3 attempt(s)` 或 LLM 呼叫失敗（網路、額度） | 先重跑 `--from-stage review` 一次。**仍然失敗就改用 `--engine quant --from-stage reasoning`**，交出純量化計畫。這條規則事先定好、每次照做；**不可以**兩種都跑完再挑一份 |
