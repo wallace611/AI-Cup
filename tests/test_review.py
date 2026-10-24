@@ -18,7 +18,7 @@ from dplan.quant.data import ADJUSTED, TEJ_DIR
 from dplan.quant.day import PLAN_FILENAME, QUANT_DIR, all_cash_pack, load_quant_plan, prepare_day
 from dplan.quant.reasoning import quant_observations, stock_obs_id
 from dplan.quant.review import options, review_codes
-from dplan.review import MarketAnswer, ReviewAnswer, StockAnswer, review_plan
+from dplan.review import MarketAnswer, ReviewAnswer, StockAnswer, review_plan, stocks_text
 
 DAY = date(2026, 9, 30)  # all cash, priced at the 09-29 closes: the initial build
 UNIVERSE = load_universe()
@@ -118,3 +118,12 @@ def test_agent_engine_ends_in_a_valid_dplan(runs: Path) -> None:
     assert meta.model_version == "fake" and meta.input_tokens  # the review's model is reported
     assert "依量化計畫建倉" in plan.market_view.logic  # the model's text, not the template
     assert (day / "review" / "next_review_state.json").is_file()
+
+
+def test_the_news_naming_a_stock_is_shown_with_it(day) -> None:  # noqa: ANN001
+    base = day[0]
+    first, second = base.rows[0].code, base.rows[1].code
+    text = stocks_text(base, UNIVERSE, CFG, {first: ["O3", "O7"]})
+    blocks = {b.removeprefix("- ").split()[0]: b for b in text.split("\n- ")}
+    assert "news naming it: O3, O7" in blocks[first]
+    assert "news naming it" not in blocks[second]

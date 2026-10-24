@@ -34,7 +34,8 @@ from dplan.review import review_plan
 
 day = prepare_day(context, pack, team_id=..., runs_dir=..., universe=..., benchmarks=...)
 result, planned = review_plan(client, day, base_plan, observations=facts, news=news,
-                              strategy=load_strategy(), cfg=load_review_config())
+                              strategy=load_strategy(), cfg=load_review_config(),
+                              news_links=links)  # news_links.json，可以不給
 result.choices      # {代號: 選擇}
 planned.plan        # 用這些選擇重跑的計畫
 ```
@@ -44,5 +45,5 @@ Pipeline 裡是 `agent` 引擎的 `review` 階段，結果寫在 `runs/<日期>/
 ## 注意
 
 - **選擇的效果會跨日**：`skip`、`reduce` 的 3 天封鎖和 `delay` 的連續天數寫在 `review/next_review_state.json`。只跑 `quant` 引擎的日子也會遵守還沒到期的封鎖。
-- **新聞事實**放在 `runs/<日期>/observations.json`（加上 `sources.json`），沒有也照樣跑，只看量化報告。
+- **新聞事實**由 news 階段寫在 `runs/<日期>/observations.json`（加上 `sources.json`，見 [news.md](news.md)），直接提到某檔的新聞會列在那檔底下；沒有新聞也照樣跑，只看量化報告。
 - **LLM 的部分沒辦法可靠回測**：模型可能「記得」歷史行情，所以影響範圍有上限。

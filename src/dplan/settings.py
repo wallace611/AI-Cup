@@ -22,10 +22,18 @@ class LLMSettings(BaseModel):
 
     provider: Literal["gemini"] = "gemini"
     model: str | None = None
-    # Tokens the model may spend reasoning before it answers, per stage (market_view,
-    # inferences, decision). A stage not listed answers without thinking.
+    # Tokens the model may spend reasoning before it answers, per stage (review). A stage not
+    # listed answers without thinking.
     thinking_budget: dict[str, int] = {}
     gemini: GeminiSettings = GeminiSettings()
+
+
+class NewsSettings(BaseModel):
+    """The teammates' news and Observation API (dplan.news)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    api_url: str = "https://ai-cup-news-api-ei7y5tclaa-de.a.run.app"
 
 
 class Settings(BaseModel):
@@ -33,6 +41,7 @@ class Settings(BaseModel):
 
     team_id: str
     llm: LLMSettings = LLMSettings()
+    news: NewsSettings = NewsSettings()
 
 
 def load_settings(path: Path = SETTINGS_PATH) -> Settings:

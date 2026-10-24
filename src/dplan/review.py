@@ -15,7 +15,7 @@ The accepted choices become SWAP overrides; the model's texts become the market 
 the reviewed stocks' inferences (dplan.quant.reasoning.Written). The posture stays with code.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, create_model
@@ -96,9 +96,16 @@ class ReviewResult(BaseModel):
 # --- The report ----------------------------------------------------------------------------------
 
 
-def stocks_text(plan: QuantPlan, universe: Any, cfg: ModuleConfig) -> str:
-    """One block per stock: fact id, weight now, the plan and its reason, the allowed choices."""
+def stocks_text(
+    plan: QuantPlan,
+    universe: Any,
+    cfg: ModuleConfig,
+    news_by_stock: Mapping[str, Sequence[str]] | None = None,
+) -> str:
+    """One block per stock: fact id, weight now, the plan and its reason, the news that names
+    it, the allowed choices."""
     rows = {r.code: r for r in plan.rows}
+    news_by_stock = news_by_stock or {}
     blocks = []
     for code in review_codes(plan):
         s, row = plan.stocks[code], rows.get(code)
@@ -118,9 +125,23 @@ def stocks_text(plan: QuantPlan, universe: Any, cfg: ModuleConfig) -> str:
             f"now {now:.2f}% | plan: {what}\n"
             f"  models: {logic}\n"
             + (f"  note: {'；'.join(notes)}\n" if notes else "")
+            + (
+                f"  news naming it: {', '.join(news_by_stock[code])}\n"
+                if code in news_by_stock
+                else ""
+            )
             + f"  choices: {', '.join(options(code, plan, cfg))}"
         )
     return "\n".join(blocks)
+
+
+def news_by_stock(links: Mapping[str, Sequence[str]]) -> dict[str, list[str]]:
+    """{obs_id: tickers} (the facts' direct evidence) -> {ticker: obs_ids}."""
+    out: dict[str, list[str]] = {}
+    for obs_id, tickers in links.items():
+        for ticker in tickers:
+            out.setdefault(ticker, []).append(obs_id)
+    return out
 
 
 def render_review_prompt(
@@ -133,6 +154,7 @@ def render_review_prompt(
     strategy: dict[str, Any],
     universe: Any,
     cfg: ModuleConfig,
+    news_links: Mapping[str, Sequence[str]] | None = None,
 ) -> str:
     p = cfg.parameters
     market = [o for o in observations if o.obs_id in (OBS_BREADTH, OBS_GROUPS)]
@@ -148,7 +170,8 @@ def render_review_prompt(
         nav=f"{nav:,}", cash_now=f"{cash_now:.2%}", holdings_now=len(plan.holdings),
         holdings_after=plan.holdings_after, cash_after=f"{plan.cash_after:.2%}",
         net_flow=f"{plan.net_exposure:+.2%}", intent=plan.intent,
-        carried="\n".join(carried), stocks=stocks_text(plan, universe, cfg),
+        carried="\n".join(carried),
+        stocks=stocks_text(plan, universe, cfg, news_by_stock(news_links or {})),
         max_delay=p["max_delay_days"], block_days=p["block_days"],
         less_x=p["less_multiplier"], more_x=p["more_multiplier"],
         step=f"{p['step_weight']:.0%}", max_changes=p["max_changes"],
@@ -240,6 +263,7 @@ def review_plan(
     news: Sequence[Observation],
     strategy: dict[str, Any],
     cfg: ModuleConfig,
+    news_links: Mapping[str, Sequence[str]] | None = None,
 ) -> tuple[ReviewResult, Planned]:
     """Ask, check, plan again with the choices; the accepted result and its plan.
 
@@ -252,6 +276,7 @@ def review_plan(
     prompt = render_review_prompt(
         plan, nav=day.context.prev_nav, cash_now=day.context.cash / day.context.prev_nav,
         observations=observations, news=news, strategy=strategy, universe=universe, cfg=cfg,
+        news_links=news_links,
     )  # fmt: skip
     accepted: dict[str, Planned] = {}
 
