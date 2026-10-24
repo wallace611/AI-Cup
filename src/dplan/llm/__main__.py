@@ -32,13 +32,22 @@ def main() -> int:
     sys.stdout.reconfigure(errors="backslashreplace")  # type: ignore[union-attr]
 
     settings = load_settings().llm
-    gemini = settings.gemini
-    print(f"provider={settings.provider} backend={gemini.backend} model={settings.model}")
+    if settings.provider == "gemini":
+        print(f"provider=gemini backend={settings.gemini.backend} model={settings.model}")
+    else:
+        where = settings.openai.endpoint or "api.openai.com"
+        print(f"provider=openai endpoint={where} model={settings.model}")
     try:
         if args.list_models:
-            from dplan.llm.gemini import list_gemini_models
+            if settings.provider == "gemini":
+                from dplan.llm.gemini import list_gemini_models
 
-            for name in list_gemini_models(settings):
+                names = list_gemini_models(settings)
+            else:
+                from dplan.llm.openai import list_openai_models
+
+                names = list_openai_models(settings.openai)
+            for name in names:
                 print(f"  {name}")
             return 0
 

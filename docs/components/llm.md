@@ -8,10 +8,11 @@
 |---|---|
 | `LLMClient.generate_structured(prompt, schema)` | 送出提示詞，要求回傳符合 Pydantic `schema` 的 JSON，驗證後回傳物件 |
 | `GeminiClient` | Gemini 的實作，支援 Vertex AI 和 API key 兩種認證 |
+| `OpenAIClient` | GPT 的實作（Chat Completions + strict JSON schema），支援 Azure OpenAI 和 OpenAI API |
 | `FakeLLMClient` | 測試用，依序回傳事先準備好的答案，不會真的呼叫 API |
 | `dplan.prompts` | 從 `prompts/` 資料夾讀取提示詞模板，並用 `$名稱` 填入變數 |
 
-固定規則：temperature 一律是 0，只接受 structured output（不解析自由文字），並記錄 token 用量給 `agent_metadata`。
+固定規則：只接受 structured output（不解析自由文字），並記錄 token 用量給 `agent_metadata`。temperature 由 `config/settings.yaml` 的 `llm.temperature` 決定，兩家供應商都適用。預設是 0，同樣的輸入會得到同樣的答案。設成 `null` 時程式不送 temperature，給不接受這個參數的模型用；這時模型用它自己的預設值。
 
 **讀不出來的答案也會重問：** 模型偶爾會把數字寫成一長串 `0000…`，答案被截斷、JSON 不完整。每次呼叫的輸出上限是思考預算 + 16,384 token，失控的輸出會早點被截斷；`ask_checked` 把這種答案當成一次被退回，附上「數字最多 4 位小數」的提醒重問。因為 temperature 是 0，原封不動重問只會得到一樣的結果，所以一定要改提示詞。讀不出來的那次呼叫沒有 token 紀錄，不會算進 `agent_metadata`。
 
@@ -53,6 +54,15 @@ result.model_version
    看到 `OK: structured output works` 就代表接好了。
 
 想先用 API key 試，就把 `backend` 改成 `api_key`，並設定環境變數 `GOOGLE_API_KEY`。
+
+## 改用 GPT（Azure OpenAI）
+
+1. 設定環境變數 `AZURE_OPENAI_API_KEY`（不要寫進檔案）。
+2. 在 `config/settings.yaml` 設定：`llm.provider: openai`；`llm.model` 填 Azure 的**部署名稱**（deployment），例如 `gpt-chat-latest`；`llm.openai.endpoint` 填資源網址，例如 `https://wallace.openai.azure.com/`；`llm.openai.api_version` 填 API 版本。
+3. 一般模型讓 `llm.openai.reasoning_effort` 保持 `null`。推理模型（`gpt-5`、o 系列）要填 `minimal`、`low`、`medium` 或 `high`，而且 `llm.temperature` 要設成 `null`，因為這類模型不接受 temperature。這樣同樣的輸入可能得到不同的答案。
+4. 用 `python -m dplan.llm --ping` 測試連線。
+
+`endpoint` 設成 `null` 就改用 OpenAI 官方 API，金鑰改用 `OPENAI_API_KEY`。D-Plan 的 `agent_metadata.model_provider` 會記成 `openai`。
 
 ## 注意
 

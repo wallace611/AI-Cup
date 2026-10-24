@@ -33,7 +33,7 @@
 | Python 環境 | `conda activate ai-cup`，再 `pip install -r requirements.txt` | `pytest` 全部通過 |
 | 隊伍代號 | `config/settings.yaml` 的 `team_id` 是主辦方配發的代號 | 產出的檔名是 `D-Plan_<你的代號>_<日期>.json` |
 | TEJ 資料 | 四份匯出檔放進 `data/tej/`（見 §3.2） | `python scripts/dry_run.py --days 1 --engine quant` 跑得出來 |
-| LLM 金鑰 | 設定環境變數 `GOOGLE_API_KEY`。**不要寫進任何檔案或 commit** | `python -m dplan.llm --ping` 成功 |
+| LLM 金鑰 | 依 `llm.provider` 設定環境變數：Azure OpenAI 是 `AZURE_OPENAI_API_KEY`，Gemini 是 `GOOGLE_API_KEY`。**不要寫進任何檔案或 commit** | `python -m dplan.llm --ping` 成功 |
 
 > 改了任何參數（`config/quant/*.json`、`config/settings.yaml`）、提示詞（`prompts/`）或程式，都算改版，**要先 commit 再正式跑**。`code_version` 會記錄 git 版本；有沒 commit 的改動時，pipeline 會警告。
 >
