@@ -83,7 +83,7 @@ python scripts/dry_run.py --day1 2026-09-15 --days 10 --engine quant   # 不呼�
 | 函數 | 回傳 | 用途 |
 |---|---|---|
 | `is_trading_day(day)` | `bool` | 是不是交易日（週末和 `data/trading_holidays.json` 的休市日都不是） |
-| `previous_trading_day(day)` | `date` | T 的前一個交易日，也就是計畫要用哪一天的收盤價。例：`previous_trading_day(date(2026, 10, 27))` 是 10/23 |
+| `previous_trading_day(day)` | `date` | T 的前一個交易日，也就是計畫要用哪一天的收盤價。例：`previous_trading_day(date(2026, 10, 27))` 是 10/22（10/23 臨時休市） |
 
 沒有 `next_trading_day`，需要時自己往後找第一個 `is_trading_day` 為真的日子（`dry_run.py` 裡有範例）。
 

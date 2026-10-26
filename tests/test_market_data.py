@@ -51,7 +51,7 @@ def stocks(tickers: set[str] = TICKERS) -> list[Any]:
         (date(2026, 10, 15), date(2026, 10, 14)),  # plain weekday
         (date(2026, 10, 19), date(2026, 10, 16)),  # Monday -> Friday
         (date(2026, 10, 12), date(2026, 10, 8)),  # 10/9 (Fri) is the National Day holiday
-        (date(2026, 10, 27), date(2026, 10, 23)),  # first competition day: 10/26 is a holiday
+        (date(2026, 10, 27), date(2026, 10, 22)),  # day one: 10/23 closed, 10/26 holiday
     ],
 )
 def test_previous_trading_day(day: date, expected: date) -> None:
