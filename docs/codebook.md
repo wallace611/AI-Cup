@@ -25,7 +25,7 @@ print(report.summary())
 print("可以上傳" if report.clean else "不能上傳，看 runs/2026-10-28/validation.txt")
 ```
 
-這是預設的 `agent` 引擎：量化模型產出計畫，LLM 審查。執行前 `data/tej/` 要有匯出到 T-1 的 TEJ 資料，前一個交易日的 `runs/<日期>/quant/` 和 `review/` 狀態檔也要在；新聞事實（`observations.json`、`sources.json`，格式見最後一節）可以沒有。結果全部寫在 `runs/2026-10-28/`，要上傳的是其中的 `D-Plan_<team_id>_2026-10-28.json`。
+這是預設的 `agent` 引擎：量化模型產出計畫，LLM 審查。執行前 `data/tej/` 要有匯出到 T-1 的 TEJ 資料，前一個交易日的 `runs/<日期>/quant/` 和 `review/` 狀態檔也要在。新聞事實由 news 階段自動從新聞 API 下載（`settings.news.api_url`），API 連不上時只警告、照樣跑完。結果全部寫在 `runs/2026-10-28/`，要上傳的是其中的 `D-Plan_<team_id>_2026-10-28.json`。
 
 不經 LLM 時改傳 `engine="quant"`（不需要 `client`）。
 
@@ -115,7 +115,7 @@ get_daily_quotes(day, universe, *, refresh=False, allow_unlisted=False) -> Daily
 ```python
 run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
              datapack=None, runs_dir=RUNS_DIR, log=print, allow_unlisted=False,
-             tej_dir=TEJ_DIR) -> ValidationReport
+             tej_dir=TEJ_DIR, news_api_url=None) -> ValidationReport
 ```
 
 | 參數 | 說明 |
@@ -125,8 +125,9 @@ run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
 | `engine` | `"agent"`（預設，量化 + LLM 審查）或 `"quant"`（只有量化模型） |
 | `client` | `agent` 需要：`make_client(...)` 或 `FakeLLMClient` |
 | `datapack` | 後台下載的 DataPack 路徑。`None` = 全現金開局，只用在賽前試跑 |
-| `from_stage` | 從哪一步開始。agent：`"context"` / `"quant"` / `"review"` / `"reasoning"` / `"assemble"`；quant 少了 `"review"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
+| `from_stage` | 從哪一步開始。agent：`"context"` / `"news"` / `"quant"` / `"review"` / `"reasoning"` / `"assemble"`；quant 少了 `"news"` 和 `"review"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
 | `tej_dir` | TEJ 匯出檔的資料夾，預設 `data/tej/` |
+| `news_api_url` | 新聞 API 的網址，預設讀 `config/settings.yaml` 的 `news.api_url` |
 | `runs_dir` | 輸出資料夾，預設 `runs/`。試跑請換成別的資料夾，例如 `runs/dryrun/`，才不會和正式檔案混在一起 |
 | `log` | 每一步的進度文字會傳給這個函數，預設 `print`；傳 `lambda _: None` 就不輸出 |
 | `allow_unlisted` | 同上，只給試跑用 |
@@ -134,24 +135,26 @@ run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
 **依序做的事：**
 
 1. **context：** DataPack 加上 T-1 收盤價，得到持股狀態；同時更新主動 ETF 持股。
-2. **quant：** 讀 TEJ 和前一天的狀態，BUY → HOLD → TRIM → SELL → SWAP 產出計畫，再用 Validator 的規則檢查。
-3. **review（agent）：** LLM 逐檔在允許的選項內選擇，程式用這些選擇重跑 SWAP 並再檢查一次。
-4. **reasoning：** 把計畫寫成事實、推論、市場觀點和決策，ConstraintChecker 用官方公式產生委託並檢查。
-5. **assemble：** 組成 D-Plan。
-6. **validate：** 一定會跑，結果寫進 `validation.txt`。
+2. **news（agent）：** 從新聞 API 下載前一個交易日到 T-1 的新聞批次，寫出 `sources.json`、`observations.json`、`news_links.json`。
+3. **quant：** 讀 TEJ 和前一天的狀態，BUY → HOLD → TRIM → SELL → SWAP 產出計畫，再用 Validator 的規則檢查。
+4. **review（agent）：** LLM 逐檔在允許的選項內選擇，程式用這些選擇重跑 SWAP 並再檢查一次。
+5. **reasoning：** 把計畫寫成事實、推論、市場觀點和決策，ConstraintChecker 用官方公式產生委託並檢查。
+6. **assemble：** 組成 D-Plan。
+7. **validate：** 一定會跑，結果寫進 `validation.txt`。
 
-quant 引擎沒有第 3 步。
+quant 引擎沒有第 2、4 步。
 
-單獨呼叫第 2–4 步：
+單獨呼叫第 2–5 步：
 
 | 函數 | 回傳 | 用途 |
 |---|---|---|
+| `dplan.news.fetch_news(day, out_dir, *, api_url)` | `NewsResult` | news 階段。`.observations`、`.sources`（筆數）、`.missing_dates`（還沒有批次的日子）、`.dropped`（丟掉的項目和原因）；API 連不上丟 `NewsError` |
 | `day.run_quant(context, pack, *, team_id, runs_dir, universe, benchmarks)` | `QuantPlan` | quant 階段。`.rows`（今天的交易）、`.intent`、`.cash_after`、`.ready`（`problems`、`findings` 都是空的） |
 | `day.all_cash_pack(context, team_id)` | `DataPack` | 沒有 DataPack 的試跑用：把 context 的持股當成已結算 |
 | `day.load_quant_plan(path)` | `QuantPlan` | 讀 `runs/<日期>/quant/quant_plan.json` |
 | `day.prepare_day(context, pack, *, team_id, runs_dir, universe, benchmarks)` | `Day` | 跑完 BUY、HOLD、TRIM、SELL；之後可以用不同的選擇重跑 SWAP |
 | `day.plan_day(day, overrides=None)` | `Planned` | SWAP（加上審查的選擇）和規則檢查；`.plan` 是 `QuantPlan` |
-| `dplan.review.review_plan(client, day, plan, *, observations, news, strategy, cfg)` | `(ReviewResult, Planned)` | review 階段。`.choices`（`{代號: 選擇}`）、`.written`（LLM 寫的理由） |
+| `dplan.review.review_plan(client, day, plan, *, observations, news, strategy, cfg, news_links=None)` | `(ReviewResult, Planned)` | review 階段。`.choices`（`{代號: 選擇}`）、`.written`（LLM 寫的理由） |
 | `reasoning.build_reasoning(plan, context, quotes, universe, *, benchmarks)` | `Reasoning` | reasoning 階段。`.constraints.passed`、`.constraints.proposal`（決策、委託） |
 
 **回傳的 `ValidationReport`：**
@@ -172,6 +175,7 @@ quant 引擎沒有第 3 步。
 | `dplan.market_data.MarketDataError` | context | 行情還沒公布、下載失敗 |
 | `dplan.pipeline.PipelineError` | 各階段 | 缺輸入檔；quant 計畫或 reasoning 沒通過檢查（訊息裡有原因） |
 | `dplan.quant.day.QUANT_ERRORS`（`QuantError`、`StateError`、`TejDataError`…） | quant | TEJ 沒匯出到 T-1、前一天的狀態不能用（設定改過、隊伍不同） |
+| `dplan.news.NewsError` | news | 只有直接呼叫 `fetch_news` 時會看到；`run_pipeline` 會攔下來警告、不中斷 |
 | `dplan.llm.LLMError` | review | 模型呼叫失敗。子類別 `AnswerRejectedError` 代表答案重問後仍不合格，被退回的答案存在 `*_rejected.json` |
 | `dplan.assembler.AssemblyError` | assemble | 引用不存在的 ID，代表前面某一步有 bug |
 
@@ -203,15 +207,19 @@ nav = cash + sum(shares * close for 每檔持股)            # 用當天收盤�
 
 ---
 
-## 新聞事實的輸入檔格式（放在 `runs/<日期>/`，可以沒有）
+## 新聞事實的檔案格式（`runs/<日期>/`）
 
-**`sources.json`**：官方 schema 的 sources 清單，每筆至少要有 `source_id`、`authority`、`url`、`content_as_of`。
+news 階段會自動寫出這三個檔案（說明見 `docs/components/news.md`）。新聞 API 那幾天都沒有批次時，已經在資料夾裡的檔案不會被動到，所以也可以自己放（例如試跑 API 開始之前的日子）。
 
-**`observations.json`**：用 `dplan.pipeline.ObservationStage` 建立最不容易出錯：
+**`sources.json`**：官方 schema 的 sources 清單，每筆至少要有 `source_id`、`authority`、`url`、`content_as_of`。新聞用 `S1`–`S899`（`S901` 起是量化事實的來源）。
+
+**`news_links.json`**（可以沒有）：`{"O3": ["2330", "2454"]}`，每則事實直接提到哪些股票，review 會把它列在那檔底下。
+
+**`observations.json`**：用 `dplan.news.ObservationStage` 建立最不容易出錯：
 
 ```python
 from dplan.models import Observation
-from dplan.pipeline import ObservationStage
+from dplan.news import ObservationStage
 
 stage = ObservationStage(observations=[
     Observation(obs_id="O1", source_ref=["S1"], topic="tw_market",
@@ -223,10 +231,9 @@ Path("runs/2026-10-28/observations.json").write_text(stage.model_dump_json(inden
 
 | 欄位 | 限制 |
 |---|---|
-| `obs_id` | `O1`、`O2`…，同一天不重複 |
+| `obs_id` | `O1`–`O499`，同一天不重複（`O501` 起是量化事實） |
 | `source_ref` | 1–10 筆，必須是 `sources.json` 裡的 `source_id` |
 | `statement` | 5–500 字，只寫事實，不寫判斷 |
 | `values` | 只能放數字 |
 | `topic` | 小寫英文、數字、底線 |
 
-如果 observations 是用 LLM 產生的，`ObservationStage(llm_calls=[...])` 要記下每次呼叫的 token，才會算進 D-Plan 的 `agent_metadata`。**一份 D-Plan 只能有一家模型供應商**，所以要和 agent 用同一家（`config/settings.yaml` 的 `llm.provider`）。
