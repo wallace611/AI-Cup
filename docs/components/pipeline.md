@@ -17,7 +17,7 @@ python -m dplan.pipeline --date 2026-10-28 --engine quant ...         # 不經 L
 
 | 引擎 | 階段 | 誰決定交易 |
 |---|---|---|
-| `agent`（預設） | `context` → `quant` → `review` → `reasoning` → `assemble` | 量化模型產出計畫，LLM 在允許的選項內調整（[review.md](review.md)） |
+| `agent`（預設） | `context` → `news` → `quant` → `review` → `reasoning` → `assemble` | 量化模型產出計畫，LLM 在允許的選項內調整（[review.md](review.md)） |
 | `quant` | `context` → `quant` → `reasoning` → `assemble` | 只有量化模型（[quant.md](quant.md)），全程是程式；review 技術失敗時的備案 |
 
 ## 每一段讀寫的檔案（都在 `runs/<日期>/`）
@@ -25,13 +25,14 @@ python -m dplan.pipeline --date 2026-10-28 --engine quant ...         # 不經 L
 | 階段 | 讀 | 寫 |
 |---|---|---|
 | `context` | `--datapack`（或 `--initial`）、交易所收盤價、主動 ETF 持股 | `datapack.json`（原檔備份）、`portfolio_context.json` |
+| `news`（agent） | 新聞 API（`settings.yaml` 的 `news.api_url`） | `news/`（原檔、`batches.json`）、`sources.json`、`observations.json`、`news_links.json`（[news.md](news.md)） |
 | `quant` | context、datapack、TEJ（`data/tej/`）、前一個交易日的 `quant/next_*_state.json` | `quant/`（各模組結果、明天的狀態、`quant_plan.json`）、`run.json`（開始時間） |
-| `review`（agent） | context、`quant/quant_plan.json`、`observations.json` + `sources.json`（新聞，可以沒有）、前一天的 `review/next_review_state.json` | `review.json`（LLM 的選擇和理由、呼叫紀錄、被退回的答案）、`review/`（用選擇重跑的計畫、明天的審查狀態） |
+| `review`（agent） | context、`quant/quant_plan.json`、`observations.json` + `sources.json` + `news_links.json`（新聞，可以沒有）、前一天的 `review/next_review_state.json` | `review.json`（LLM 的選擇和理由、呼叫紀錄、被退回的答案）、`review/`（用選擇重跑的計畫、明天的審查狀態） |
 | `reasoning` | context、計畫（agent：`review/quant_plan.json`；quant：`quant/quant_plan.json`）、T-1 行情快取 | `reasoning.json`（D-Plan 各層、委託、ConstraintChecker 結果） |
 | `assemble` | 上面引擎產出的檔案 | `D-Plan_<team_id>_<日期>.json` |
 | （一定會跑） | D-Plan、context | `validation.txt` |
 
-`quant` 的計畫沒通過規則檢查、`review` 重問 3 次仍不合格（`AnswerRejectedError`，被退回的答案在 `review_rejected.json`）、`reasoning` 沒通過 ConstraintChecker，都會停下來並印出原因，不會產生 D-Plan。
+`quant` 的計畫沒通過規則檢查、`review` 重問 3 次仍不合格（`AnswerRejectedError`，被退回的答案在 `review_rejected.json`）、`reasoning` 沒通過 ConstraintChecker，都會停下來並印出原因，不會產生 D-Plan。`news` 是例外：新聞 API 連不上只警告，這一天沒有新聞、照樣跑完。
 
 因為每一段都寫成檔案，`--from-stage` 可以從任何一段接著跑，前面的結果不用重算。同一天重跑 `quant` 時讀的永遠是**前一個交易日**的狀態，所以結果一樣。
 

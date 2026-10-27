@@ -40,3 +40,9 @@ llm:
     # null for a non-reasoning model. minimal / low / medium / high for a reasoning model
     # (gpt-5, o-series); also set llm.temperature to null, because these reject a temperature.
     reasoning_effort: null
+
+# The teammates' news and Observation API: the agent engine's news stage downloads, for trade
+# date T, the batches with cutoff dates from the previous trading day to T-1 (dplan.news).
+news:
+  api_url: https://ai-cup-news-api-ei7y5tclaa-de.a.run.app
+
