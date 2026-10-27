@@ -12,7 +12,8 @@ Build an autonomous AI agent that, every Taiwan trading day, produces one D-Plan
 
 - Preliminary round: 2026-10-26 to 2026-11-27 (24 trading days, must submit on at least 22).
   10/26 is a market holiday (光復節 observed), so the first trading day is 10/27, priced at the
-  10/23 closes. Trading days come from `data/trading_holidays.json` (TWSE holiday schedule).
+  10/22 closes (10/23 was an unscheduled closure). Trading days come from
+  `data/trading_holidays.json` (TWSE holiday schedule; unscheduled closures added by hand).
 - Submission window: 19:30 on T-1 to 08:55 on T (server time). Max 25 submissions per day;
   the last valid submission of the day counts.
 - Initial capital: NTD 1,000,000,000 (virtual).

@@ -61,7 +61,7 @@ def test_day_one_pack_is_all_cash() -> None:
         }
     )  # fmt: skip
     check_datapack(pack, date(2026, 10, 27), "TEAM_042")
-    context = context_from_datapack(pack, quotes(date(2026, 10, 23)))
+    context = context_from_datapack(pack, quotes(date(2026, 10, 22)))
     assert context.prev_nav == context.cash == 1_000_000_000 and context.holdings == {}
 
 

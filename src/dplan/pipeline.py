@@ -210,10 +210,10 @@ def _stage_pack(context: PortfolioContext, team_id: str, out_dir: Path) -> DataP
     return pack
 
 
-def run_news(day: date, out_dir: Path, api_url: str, log: Any) -> None:
+def run_news(day: date, out_dir: Path, api_url: str, log: Any, use_latest: bool = False) -> None:
     """Download the news batches; without them the review sees the quant report only."""
     try:
-        result = fetch_news(day, out_dir, api_url=api_url)
+        result = fetch_news(day, out_dir, api_url=api_url, use_latest=use_latest)
     except NewsError as e:
         log(f"[news]     WARNING the news API failed ({e}); going on without new news. "
             "Re-run with --from-stage news when it answers again")  # fmt: skip
@@ -223,6 +223,11 @@ def run_news(day: date, out_dir: Path, api_url: str, log: Any) -> None:
         f"[news]     cutoffs {cutoffs} | {len(result.batches)} batch(es), "
         f"{result.observations} facts from {result.sources} sources"
     )
+    if result.from_latest:
+        log(f"[news]     NOTE {[str(d) for d in result.from_latest]} taken from /batches/latest")
+    elif use_latest:
+        log(f"[news]     NOTE /batches/latest ends {result.latest_window_end}: not a cutoff of "
+            "this trade date, not used")  # fmt: skip
     if result.cutoff_dates[-1] in result.missing_dates:
         log(f"[news]     WARNING the news of {result.cutoff_dates[-1]} is not published yet "
             "(after 22:00); wait for it and re-run with --from-stage news")  # fmt: skip
@@ -370,10 +375,12 @@ def run_pipeline(
     allow_unlisted: bool = False,
     tej_dir: Path = TEJ_DIR,
     news_api_url: str | None = None,
+    news_latest: bool = False,
 ) -> ValidationReport:
     """Run the engine's stages from `from_stage` on, then validate. Errors propagate.
 
-    `client` is needed by the agent engine only, as is `news_api_url` (default: settings.yaml).
+    `client` is needed by the agent engine only, as are `news_api_url` (default: settings.yaml)
+    and `news_latest` (also use the news API's latest batch, dplan.news.fetch_news).
     `allow_unlisted` is for dry runs of past dates only: universe stocks missing from the
     exchange data are skipped with a warning instead of stopping the run
     (dplan.market_data). The competition CLI never sets it.
@@ -403,7 +410,7 @@ def run_pipeline(
     log(f"[context]  NAV {context.prev_nav:,} | cash {cash:.2%} | {len(context.holdings)} holdings")
 
     if "news" in todo:
-        run_news(day, out_dir, news_api_url or load_settings().news.api_url, log)
+        run_news(day, out_dir, news_api_url or load_settings().news.api_url, log, news_latest)
 
     if "quant" in todo:
         plan = run_quant_stage(context, team_id, universe, benchmarks, out_dir, tej_dir)
@@ -451,6 +458,10 @@ def main() -> int:
     holdings = parser.add_mutually_exclusive_group()
     holdings.add_argument("--datapack", type=Path, help="the DataPack downloaded from the backend")
     holdings.add_argument("--initial", action="store_true", help="dry run: all cash")
+    parser.add_argument(
+        "--news-latest", action="store_true",
+        help="also take the news API's latest batch when its date query does not list it",
+    )  # fmt: skip
     args = parser.parse_args()
     sys.stdout.reconfigure(errors="backslashreplace")  # type: ignore[union-attr]
 
@@ -468,6 +479,7 @@ def main() -> int:
             from_stage=args.from_stage,
             datapack=args.datapack,
             runs_dir=args.runs_dir,
+            news_latest=args.news_latest,
         )
     except (
         PipelineError,

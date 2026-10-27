@@ -154,3 +154,20 @@ def test_a_fact_whose_numbers_are_not_in_its_evidence_is_dropped() -> None:
         "A:O2: values not in its evidence: ['revenue_yoy_pct']",
         "A:O3: values not in its evidence: ['revenue_yoy_pct']",
     ]
+
+
+def test_use_latest_takes_the_unindexed_batch_of_a_cutoff_date(tmp_path: Path) -> None:
+    daily = manifest("daily", "2026-10-27")  # in /batches/latest, not in the date index
+    client = api({}, {"latest": daily, "daily": batch("daily", 1)})
+    assert fetch_news(date(2026, 10, 28), tmp_path, api_url=API, client=client).observations == 0
+    result = fetch_news(date(2026, 10, 28), tmp_path, api_url=API, client=client, use_latest=True)
+    assert [b["batch_id"] for b in result.batches] == ["daily"] and result.observations == 1
+    assert result.from_latest == [date(2026, 10, 27)] and result.missing_dates == []
+
+
+def test_use_latest_never_takes_a_batch_outside_the_cutoff_dates(tmp_path: Path) -> None:
+    old = manifest("old", "2026-10-25")  # the 10/27 batch is not out yet
+    client = api({}, {"latest": old, "old": batch("old", 1)})
+    result = fetch_news(date(2026, 10, 28), tmp_path, api_url=API, client=client, use_latest=True)
+    assert result.batches == [] and result.missing_dates == [date(2026, 10, 27)]
+    assert result.latest_window_end == "2026-10-25T22:00:00+08:00" and result.from_latest == []

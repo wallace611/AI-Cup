@@ -83,7 +83,7 @@ python scripts/dry_run.py --day1 2026-09-15 --days 10 --engine quant   # 不呼�
 | 函數 | 回傳 | 用途 |
 |---|---|---|
 | `is_trading_day(day)` | `bool` | 是不是交易日（週末和 `data/trading_holidays.json` 的休市日都不是） |
-| `previous_trading_day(day)` | `date` | T 的前一個交易日，也就是計畫要用哪一天的收盤價。例：`previous_trading_day(date(2026, 10, 27))` 是 10/23 |
+| `previous_trading_day(day)` | `date` | T 的前一個交易日，也就是計畫要用哪一天的收盤價。例：`previous_trading_day(date(2026, 10, 27))` 是 10/22（10/23 臨時休市） |
 
 沒有 `next_trading_day`，需要時自己往後找第一個 `is_trading_day` 為真的日子（`dry_run.py` 裡有範例）。
 
@@ -115,7 +115,7 @@ get_daily_quotes(day, universe, *, refresh=False, allow_unlisted=False) -> Daily
 ```python
 run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
              datapack=None, runs_dir=RUNS_DIR, log=print, allow_unlisted=False,
-             tej_dir=TEJ_DIR, news_api_url=None) -> ValidationReport
+             tej_dir=TEJ_DIR, news_api_url=None, news_latest=False) -> ValidationReport
 ```
 
 | 參數 | 說明 |
@@ -128,6 +128,7 @@ run_pipeline(day, *, team_id, engine="agent", client=None, from_stage="context",
 | `from_stage` | 從哪一步開始。agent：`"context"` / `"news"` / `"quant"` / `"review"` / `"reasoning"` / `"assemble"`；quant 少了 `"news"` 和 `"review"`。前面步驟的檔案要已經在 `runs_dir/<day>/` 裡 |
 | `tej_dir` | TEJ 匯出檔的資料夾，預設 `data/tej/` |
 | `news_api_url` | 新聞 API 的網址，預設讀 `config/settings.yaml` 的 `news.api_url` |
+| `news_latest` | 日期查不到的批次，改用 API 的「最新一批」補上（命令列 `--news-latest`，見 runbook §4） |
 | `runs_dir` | 輸出資料夾，預設 `runs/`。試跑請換成別的資料夾，例如 `runs/dryrun/`，才不會和正式檔案混在一起 |
 | `log` | 每一步的進度文字會傳給這個函數，預設 `print`；傳 `lambda _: None` 就不輸出 |
 | `allow_unlisted` | 同上，只給試跑用 |
@@ -148,7 +149,7 @@ quant 引擎沒有第 2、4 步。
 
 | 函數 | 回傳 | 用途 |
 |---|---|---|
-| `dplan.news.fetch_news(day, out_dir, *, api_url)` | `NewsResult` | news 階段。`.observations`、`.sources`（筆數）、`.missing_dates`（還沒有批次的日子）、`.dropped`（丟掉的項目和原因）；API 連不上丟 `NewsError` |
+| `dplan.news.fetch_news(day, out_dir, *, api_url, use_latest=False)` | `NewsResult` | news 階段。`.observations`、`.sources`（筆數）、`.missing_dates`（還沒有批次的日子）、`.from_latest`（用最新一批補上的日子）、`.dropped`（丟掉的項目和原因）；API 連不上丟 `NewsError` |
 | `day.run_quant(context, pack, *, team_id, runs_dir, universe, benchmarks)` | `QuantPlan` | quant 階段。`.rows`（今天的交易）、`.intent`、`.cash_after`、`.ready`（`problems`、`findings` 都是空的） |
 | `day.all_cash_pack(context, team_id)` | `DataPack` | 沒有 DataPack 的試跑用：把 context 的持股當成已結算 |
 | `day.load_quant_plan(path)` | `QuantPlan` | 讀 `runs/<日期>/quant/quant_plan.json` |

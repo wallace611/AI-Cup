@@ -23,7 +23,7 @@ def quotes(day: date = T_MINUS_1, **closes: float) -> DailyQuotes:
 
 
 def test_day_one_is_all_cash() -> None:
-    context = build_context(date(2026, 10, 27), initial_state(), quotes(date(2026, 10, 23)))
+    context = build_context(date(2026, 10, 27), initial_state(), quotes(date(2026, 10, 22)))
     assert context.prev_nav == context.cash == INITIAL_CASH
     assert context.holdings == {}
     assert set(context.prev_close) == {"2330", "2317", "2454"}  # every traded stock is buyable
@@ -36,8 +36,8 @@ def test_nav_is_cash_plus_holdings_at_close() -> None:
 
 
 def test_closes_must_be_from_the_previous_trading_day() -> None:
-    with pytest.raises(ContextError, match="needs closes of 2026-10-23"):
-        build_context(date(2026, 10, 27), initial_state(), quotes(date(2026, 10, 22)))
+    with pytest.raises(ContextError, match="needs closes of 2026-10-22"):
+        build_context(date(2026, 10, 27), initial_state(), quotes(date(2026, 10, 21)))
 
 
 def test_holdings_must_be_as_of_the_previous_trading_day() -> None:
