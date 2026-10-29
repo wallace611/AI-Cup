@@ -1,4 +1,5 @@
 .vscode/
+.venv/
 __pycache__/
 *.pyc
 *.egg-info/
@@ -7,12 +8,19 @@ __pycache__/
 
 # Per-day artifacts
 runs/
-# data/tej/
+data/tej/
 data/active_etfs/
 data/market/
 
 
+# Local experiment outputs
+smoke_*.log
+smoke_*_runs.tar.gz
+smoke_agent_commit.txt
+
 # Secrets
 .env
+.env.*
+!.env.example
 *credentials*.json
 *service-account*.json
