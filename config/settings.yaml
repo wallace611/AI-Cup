@@ -5,16 +5,21 @@
 team_id: TEAM_11381
 
 llm:
-  provider: gemini
+  provider: openai
   # Model id. Not pre-filled on purpose: list what your account can use with
   #   python -m dplan.llm --list-models
   # then put the chosen id here.
-  model: gemini-3.5-flash-lite
+  model: gpt-6.1-sol
+
+  # Sampling temperature of every call. 0 makes answers repeatable (CLAUDE.md §7). null sends no
+  # temperature, for models that reject it (reasoning models such as gpt-5 and the o-series).
+  temperature: 1.0
 
   # Tokens the model may spend thinking before it answers, per stage. Thinking tokens are billed
   # as output. Stages not listed answer straight away.
   thinking_budget:
     review: 4096
+    decision: 4096
 
   gemini:
     # vertex : Vertex AI on a GCP project (billed to the project; the competition's token
@@ -26,3 +31,18 @@ llm:
     # Vertex AI location. "global" serves the newest models; a region such as asia-east1 also
     # works for models available there.
     location: global
+
+  openai:
+    # Azure OpenAI resource. With an endpoint, llm.model is the deployment name and the key is
+    # the environment variable AZURE_OPENAI_API_KEY. null: the OpenAI API with OPENAI_API_KEY.
+    endpoint: https://wallace611.openai.azure.com/
+    api_version: 2024-12-01-preview
+    # null for a non-reasoning model. minimal / low / medium / high for a reasoning model
+    # (gpt-5, o-series); also set llm.temperature to null, because these reject a temperature.
+    reasoning_effort: null
+
+# The teammates' news and Observation API: the agent engine's news stage downloads, for trade
+# date T, the batches with cutoff dates from the previous trading day to T-1 (dplan.news).
+news:
+  api_url: https://ai-cup-news-api-ei7y5tclaa-de.a.run.app
+

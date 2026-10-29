@@ -19,3 +19,4 @@ ruff>=0.17
 
 # LLM providers
 google-genai>=2.30   # response_json_schema, ThinkingConfig(thinking_budget)
+openai>=3.37         # AzureOpenAI, strict json_schema response_format

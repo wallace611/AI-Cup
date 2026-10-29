@@ -12,7 +12,8 @@ Build an autonomous AI agent that, every Taiwan trading day, produces one D-Plan
 
 - Preliminary round: 2026-10-26 to 2026-11-27 (24 trading days, must submit on at least 22).
   10/26 is a market holiday (光復節 observed), so the first trading day is 10/27, priced at the
-  10/23 closes. Trading days come from `data/trading_holidays.json` (TWSE holiday schedule).
+  10/22 closes (10/23 was an unscheduled closure). Trading days come from
+  `data/trading_holidays.json` (TWSE holiday schedule; unscheduled closures added by hand).
 - Submission window: 19:30 on T-1 to 08:55 on T (server time). Max 25 submissions per day;
   the last valid submission of the day counts.
 - Initial capital: NTD 1,000,000,000 (virtual).
@@ -86,7 +87,7 @@ easy to audit during the code review after the preliminary round.
 
 ## 4. Pipeline
 
-Two engines share every stage but the review (`--engine`, default `agent`).
+Two engines share every stage but news and the review (`--engine`, default `agent`).
 
 **agent (default):** the quant models of `docs/spec/` plan; an LLM then reviews the plan stock by
 stock (`dplan.review`, stage `review` between quant and reasoning). It picks one of the choices
@@ -97,7 +98,7 @@ days; a sell can be delayed at most 2 days in a row; at most 5 changes a day. Th
 the market view's text and the reviewed stocks' inferences; posture, decisions and orders stay
 with code.
 
-**quant:** the same without the review, all in code; the documented fallback when the review
+**quant:** the same without news and the review, all in code; the documented fallback when the review
 fails technically (API error, answers still rejected after 3 attempts).
 
 ```
@@ -105,6 +106,8 @@ DataPack + T-1 closes + active ETF holdings
       ▼
 context   [code]   -> runs/<date>/datapack.json (copy) + portfolio_context.json
       ▼
+news      [code]   (agent only) the news API's batches, previous trading day .. T-1 (dplan.news)
+      ▼            -> runs/<date>/sources.json + observations.json + news_links.json + news/
 quant     [code]   TEJ export (data/tej/) + the previous day's runs/<d>/quant/next_*_state.json
       │            BUY -> HOLD -> TRIM -> SELL -> SWAP (dplan.quant), then the plan under the
       │            shared rules (dplan.quant.compliance)
@@ -141,7 +144,8 @@ Rules for the pipeline:
 ├── data/
 │   ├── universe.json           # 150 tickers with market (twse/tpex) and sector
 │   ├── buy_universe_106.csv    # the quant models' research pool (106 of the 150, 12 groups)
-│   ├── tej/                    # TEJ exports (git-ignored), re-exported in full every day
+│   ├── tej/                    # TEJ exports: <dataset>.zip, split by tejprep into
+│   │                           #   <dataset>/<code>_<dataset>.csv, re-exported in full every day
 │   ├── active_etfs/            # etf_list.json + daily holdings <code>_<as_of>.json, for Active Share
 │   ├── market/                 # cached daily quotes of the universe, one file per market date
 │   ├── trading_holidays.json   # market-closed dates (TWSE holiday schedule)
@@ -163,6 +167,7 @@ Rules for the pipeline:
 │   ├── context.py              # DataPack (or all cash) + T-1 closes -> PortfolioContext
 │   ├── drift.py                # days each holding has been over its cap (from runs/ history)
 │   ├── etf_holdings.py         # active ETF holdings from MoneyDJ -> data/active_etfs/<code>_<date>.json
+│   ├── news.py                 # the news stage: the news API's facts -> sources/observations
 │   ├── review.py               # the review stage [LLM]: choices per stock, checked and re-planned
 │   ├── constraints.py          # core.rules with INTERNAL_LIMITS and fees
 │   ├── orders.py
@@ -174,8 +179,10 @@ Rules for the pipeline:
 │   │                           #   state, data, pool, rank, config), compliance, review (the
 │   │                           #   review's rules), day (the quant stage), reasoning
 │   └── pipeline.py             # entry point: python -m dplan.pipeline (agent engine: context,
-│                               #   quant, review, reasoning, assemble; quant engine: the same
-│                               #   without review; validation always runs)
+│                               #   news, quant, review, reasoning, assemble; quant engine: the
+│                               #   same without news and review; validation always runs)
+├── src/tejprep/                # independent of dplan, standard library only: splits the TEJ
+│                               #   ZIPs into one CSV per stock (python -m tejprep)
 ├── runs/                       # per-day artifacts (git-ignored except samples)
 └── tests/
 ```
@@ -184,24 +191,31 @@ Rules for the pipeline:
 
 ## 6. Module specifications
 
-### 6.1 Input from SourceModule
+### 6.1 News stage [code]
 
-The teammate's module writes `runs/<date>/sources.json`. Each entry follows the schema's
-`sources` item (`source_id`, `authority`, `name`, `url`, `content_as_of`, `fetched_at`,
-optional `published_at`, `archive_url`). Raw content needed by the ObservationModule is carried
-in internal fields (see Open Questions) and **must be stripped before the D-Plan is assembled**.
+The teammates' news API (`settings.yaml` `news.api_url`, public GET) publishes one batch a day:
+the news of [D-1 22:00, D 22:00) with facts extracted by its own model, as a D-Plan fragment
+(sources, observations) plus links from each fact to the tickers its evidence names. For trade
+date T, `dplan.news` takes the newest ready batch of each cutoff date from the previous trading
+day to T-1, renumbers the ids (S1..S899, O1..O499; S900+ and O500+ are the quant facts) and
+writes `sources.json`, `observations.json`, `news_links.json` and the raw batches under `news/`.
+News after T-1 22:00 is not available for T. An API failure is a warning, not a stop: the day
+goes on without new news.
 
+Each source follows the schema's `sources` item (`source_id`, `authority`, `name`, `url`,
+`content_as_of`, `fetched_at`, optional `published_at`, `archive_url`).
 Sources are generated by that separate system and are not modelled on our side: `DPlan.sources`
 is an opaque `list[dict]` passed through untouched. Only the Validator's JSON Schema stage checks
 their structure; our code reads nothing from them except `source_id` (for reference checks)
 and `content_as_of` / `fetched_at` (for the look-ahead check).
 
-### 6.2 ObservationModule [LLM]
+### 6.2 Observations (extracted by the news API)
 
-- Extract facts only. No judgment ("SOX -1.8%" is fine, "semis will be weak" is not).
+- Facts only. No judgment ("SOX -1.8%" is fine, "semis will be weak" is not).
 - Each observation: `obs_id`, `source_ref` (must exist), `topic`, `statement`, `values` (numbers only).
-- After the LLM call, verify in code that every number in `values` actually appears in the
-  referenced source content. Drop or flag observations that fail this check.
+- `dplan.news` verifies in code that every number in `values` appears in the article excerpt
+  the fact's link quotes as `evidence`, and drops the facts that fail (listed in
+  `news/batches.json`), as it drops sources that fail the schema and the facts citing them.
 
 ### 6.3 Quant stage [code]
 
@@ -373,6 +387,7 @@ pytest                                    # all tests
 ruff check . && ruff format .
 python -m dplan.llm --list-models         # model ids the configured account can call
 python -m dplan.llm --ping                # one structured call with the configured model
+python -m tejprep                         # split the day's TEJ ZIPs in data/tej/ (before the pipeline)
 python -m dplan.pipeline --date 2026-10-15 --initial   # dry run from all cash (nothing is submitted)
 python -m dplan.pipeline --date 2026-10-28 --datapack datapack.json   # later days
 python -m dplan.pipeline --date 2026-10-28 --from-stage reasoning   # resume from a stage
@@ -399,8 +414,6 @@ python scripts/dry_run.py --day1 2026-09-15 --days 10   # real days from all cas
 
 ## 11. Open questions (do not guess; ask the team)
 
-- Where the raw content of each source comes from (sources.json is in the official format, which
-  has no content field): a separate file per source, an internal field, or fetching the url.
 - Active Share: top 10 or 15, the floor (15% or 20%), and the weight normalization. Check the
   competition system when it opens on 2026-10-21.
 - Which checks reject an upload and which only warn: shown in the system from 2026-10-21.

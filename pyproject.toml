@@ -23,4 +23,4 @@ extend-exclude = ["*.md"]
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["dplan", "conftest"]
+known-first-party = ["dplan", "tejprep", "conftest"]

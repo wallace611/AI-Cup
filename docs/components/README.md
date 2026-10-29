@@ -11,6 +11,8 @@
 | [data.md](data.md) | 資料與設定檔 | 150 檔股票池、主動型 ETF 清單、我們的 ETF 策略 |
 | [models.md](models.md) | `dplan.models` | 所有模組之間傳遞資料用的格式（D-Plan、持股狀態、股票池） |
 | [pipeline.md](pipeline.md) | `dplan.pipeline` | **從這裡開始**：一個指令跑完一天，每一段寫到 `runs/<日期>/` |
+| [tejprep.md](tejprep.md) | `tejprep` | 每天把 TEJ 的四個 zip 拆成每檔股票一個檔案（獨立於 dplan） |
+| [news.md](news.md) | `dplan.news` | 每天從新聞 API 下載上次決策以來的新聞事實，給 review 看 |
 | [quant.md](quant.md) | `dplan.quant` | 量化模型（BUY、HOLD、TRIM、SELL、SWAP）產出計畫，再寫成 D-Plan 的各層 |
 | [review.md](review.md) | `dplan.review`、`dplan.quant.review` | [LLM] 逐檔審查量化計畫，在程式允許的選項內調整，程式重跑計畫再檢查 |
 | [market_data.md](market_data.md) | `dplan.market_data`、`dplan.datapack`、`dplan.context` | 交易日曆、前一日收盤價、後台資料包，組出當天的持股狀態 |
@@ -25,6 +27,7 @@
 
 ```
 DataPack + 交易所收盤價 ► 持股、現金、收盤價（PortfolioContext）
+新聞 API ► news：前一個交易日到 T-1 的新聞事實
 TEJ 匯出檔 + 前一天的狀態 ─┐
         │                  ▼
         └──► quant：BUY → HOLD → TRIM → SELL → SWAP → 規則檢查   ← [code] 量化模型產出計畫
@@ -42,9 +45,9 @@ TEJ 匯出檔 + 前一天的狀態 ─┐
           組裝 D-Plan → Validator → 人工上傳                     ← [code] 負責計算與把關
 ```
 
-這是預設的 `agent` 引擎。`--engine quant` 跳過 review（全程是程式，技術失敗時的備案）。
+這是預設的 `agent` 引擎。`--engine quant` 跳過 news 和 review（全程是程式，技術失敗時的備案）。
 
-目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm、quant（五個模組、quant 與 reasoning 兩段）、review、pipeline。尚未完成：ObservationModule（新聞事實目前由隊友提供）。
+目前完成：models、market_data 與 context、core（模擬與規則）、orders、constraints、assembler、fallback、validator、llm、news（新聞事實由隊友的新聞 API 整理，我們下載）、quant（五個模組、quant 與 reasoning 兩段）、review、pipeline。
 
 ## 範例程式
 
