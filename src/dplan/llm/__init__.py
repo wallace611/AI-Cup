@@ -17,6 +17,10 @@ def make_client(settings: LLMSettings) -> LLMClient:
         from dplan.llm.gemini import GeminiClient
 
         return GeminiClient.from_settings(settings)
+    if settings.provider == "openai":
+        from dplan.llm.openai import OpenAIClient
+
+        return OpenAIClient.from_settings(settings)
     raise LLMConfigError(f"unknown llm.provider {settings.provider!r}")
 
 

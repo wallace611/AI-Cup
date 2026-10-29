@@ -19,8 +19,9 @@ holdings, cash about $cash_after, net flow $net_flow of NAV (intent `$intent`).
 $carried
 
 ## Stock by stock
-Each stock: its fact id, its weight now, what the plan does and why (the models' own words), and
-the choices allowed for it today.
+Each stock: its fact id, its weight now, what the plan does and why (the models' own words), the
+news facts whose evidence names it directly ("news naming it", when there are any), and the
+choices allowed for it today. Other news (sector, macro) is in the news list above.
 
 $stocks
 

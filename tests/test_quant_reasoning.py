@@ -11,6 +11,7 @@ from dplan.core.simulate import simulate
 from dplan.market_data import DailyQuotes
 from dplan.models import PortfolioContext, load_universe, write_dplan
 from dplan.quant.basket import encode_weight
+from dplan.quant.data import ADJUSTED, INSTITUTIONAL, REVENUE, UNADJUSTED
 from dplan.quant.day import (
     GroupScore,
     MarketFacts,
@@ -36,7 +37,7 @@ QUOTES = DailyQuotes(
 )  # fmt: skip
 TEJ = [
     TejSource(dataset=name, files=1, sha256="0" * 64)
-    for name in ("調整股價", "未調整股價", "三大法人買賣超", "月營收盈餘資料")
+    for name in (ADJUSTED, UNADJUSTED, INSTITUTIONAL, REVENUE)
 ]
 
 

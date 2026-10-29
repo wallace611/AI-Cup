@@ -12,7 +12,8 @@ agent (default): the quant models plan, an LLM reviews the plan stock by stock
 
     context    as below
     quant      as below
-    (input)    observations.json + sources.json   news facts (optional; teammates)
+    news       observations.json + sources.json + news_links.json + news/ (the teammates'
+               news API, dplan.news; on failure the run goes on without new news)
     review     review.json (the LLM's choices and texts, calls, rejected answers),
                review/ (the plan made with the choices, its outputs, next_review_state.json)
     reasoning  reasoning.json, from the reviewed plan and the LLM's texts
@@ -41,7 +42,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 from dplan.assembler import (
     AssemblyError,
@@ -69,6 +70,7 @@ from dplan.models import (
     load_universe,
     write_dplan,
 )
+from dplan.news import LINKS_FILENAME, NewsError, ObservationStage, fetch_news
 from dplan.paths import REPO_ROOT, RUNS_DIR
 from dplan.quant.config import load_review_config
 from dplan.quant.data import TEJ_DIR
@@ -91,25 +93,17 @@ from dplan.settings import load_settings
 from dplan.validator import validate_file
 
 ENGINES = {
-    "agent": ("context", "quant", "review", "reasoning", "assemble"),
+    "agent": ("context", "news", "quant", "review", "reasoning", "assemble"),
     "quant": ("context", "quant", "reasoning", "assemble"),
 }
 STAGES = ENGINES["agent"]
+NEWS_ERRORS = (NewsError,)
 QUANT_MODEL = "dplan-quant-EXCEL106"  # agent_metadata.model_version of a plan without LLM calls
 BENCHMARKS_DIR = REPO_ROOT / "data" / "active_etfs"
 
 
 class PipelineError(Exception):
     """A stage cannot run: a missing input file or inconsistent files."""
-
-
-class ObservationStage(BaseModel):
-    """runs/<date>/observations.json"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    observations: list[Observation]
-    llm_calls: list[LLMCall] = []
 
 
 class RunInfo(BaseModel):
@@ -216,6 +210,38 @@ def _stage_pack(context: PortfolioContext, team_id: str, out_dir: Path) -> DataP
     return pack
 
 
+def run_news(day: date, out_dir: Path, api_url: str, log: Any) -> None:
+    """Download the news batches; without them the review sees the quant report only."""
+    try:
+        result = fetch_news(day, out_dir, api_url=api_url)
+    except NewsError as e:
+        log(f"[news]     WARNING the news API failed ({e}); going on without new news. "
+            "Re-run with --from-stage news when it answers again")  # fmt: skip
+        return
+    cutoffs = ", ".join(d.isoformat() for d in result.cutoff_dates)
+    log(
+        f"[news]     cutoffs {cutoffs} | {len(result.batches)} batch(es), "
+        f"{result.observations} facts from {result.sources} sources"
+    )
+    if result.cutoff_dates[-1] in result.missing_dates:
+        log(f"[news]     WARNING the news of {result.cutoff_dates[-1]} is not published yet "
+            "(after 22:00); wait for it and re-run with --from-stage news")  # fmt: skip
+    if earlier := [str(d) for d in result.missing_dates if d != result.cutoff_dates[-1]]:
+        log(f"[news]     NOTE no published batch for {earlier}")
+    if result.news_only:
+        log(f"[news]     NOTE news without facts for {[str(d) for d in result.news_only]}")
+    if result.dropped:
+        log(f"[news]     NOTE {len(result.dropped)} item(s) dropped, see news/batches.json")
+    if not result.observations:
+        kept = (out_dir / "observations.json").is_file()
+        log("[news]     NOTE no news facts" + ("; keeping the existing observations.json" * kept))
+
+
+def _read_links(out_dir: Path) -> dict[str, list[str]]:
+    path = out_dir / LINKS_FILENAME
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
 def _read_news(out_dir: Path) -> tuple[list[Observation], list[dict[str, Any]], list[LLMCall]]:
     """The news facts, their sources and the calls that extracted them; none without a file."""
     path = out_dir / "observations.json"
@@ -244,7 +270,7 @@ def run_review(
     try:
         result, planned = review_plan(
             client, day, base, observations=quant_observations(base, universe), news=news,
-            strategy=load_strategy(), cfg=cfg,
+            strategy=load_strategy(), cfg=cfg, news_links=_read_links(out_dir),
         )  # fmt: skip
     except AnswerRejectedError as e:
         _save_rejections(out_dir / "review_rejected.json", e)
@@ -343,12 +369,14 @@ def run_pipeline(
     log: Any = print,
     allow_unlisted: bool = False,
     tej_dir: Path = TEJ_DIR,
+    news_api_url: str | None = None,
 ) -> ValidationReport:
     """Run the engine's stages from `from_stage` on, then validate. Errors propagate.
 
-    `client` is needed by the agent engine only. `allow_unlisted` is for dry runs of past dates
-    only: universe stocks missing from the exchange data are skipped with a warning instead of
-    stopping the run (dplan.market_data). The competition CLI never sets it.
+    `client` is needed by the agent engine only, as is `news_api_url` (default: settings.yaml).
+    `allow_unlisted` is for dry runs of past dates only: universe stocks missing from the
+    exchange data are skipped with a warning instead of stopping the run
+    (dplan.market_data). The competition CLI never sets it.
     """
     if engine not in ENGINES:
         raise PipelineError(f"unknown engine {engine!r}; choose from {sorted(ENGINES)}")
@@ -373,6 +401,9 @@ def run_pipeline(
     log(f"[etf]      {len(benchmarks)} active ETFs, oldest as of {oldest_as_of(benchmarks)}")
     cash = context.cash / context.prev_nav
     log(f"[context]  NAV {context.prev_nav:,} | cash {cash:.2%} | {len(context.holdings)} holdings")
+
+    if "news" in todo:
+        run_news(day, out_dir, news_api_url or load_settings().news.api_url, log)
 
     if "quant" in todo:
         plan = run_quant_stage(context, team_id, universe, benchmarks, out_dir, tej_dir)
@@ -446,6 +477,7 @@ def main() -> int:
         LLMError,
         AssemblyError,
         *QUANT_ERRORS,
+        *NEWS_ERRORS,
     ) as e:
         print(f"error: {e}")
         return 2

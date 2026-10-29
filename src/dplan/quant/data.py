@@ -1,25 +1,29 @@
 """Read the TEJ exports in data/tej/ into date x stock panels [code].
 
-Four datasets, each in its own folder (column names exactly as TEJ exports them):
+Four datasets, one folder each, one file per stock: <folder>/<code>_<folder>.csv, UTF-8 (with
+a BOM), comma-separated, column names exactly as TEJ exports them:
 
-    調整股價/<code>_TEJ<stamp>.csv   UTF-8, comma, one file per stock
+    調整股價/2330_調整股價.csv
         證券代碼, 年月日, 最高價(元), 最低價(元), 收盤價(元)
         -> high_adj, low_adj, close_adj
-    未調整股價/<stamp>.csv           UTF-16, tab, all stocks in one file
+    未調整股價/2330_未調整股價.csv
         證券代碼, 年月日, 收盤價(元), 成交值(千元)
         -> close_raw, amount_twd (x 1,000)
-    三大法人買賣超/<stamp>.csv       UTF-16, tab
+    三大法人買賣超/2330_三大法人買賣超.csv
         證券代碼, 年月日, 外資買賣超市值(百萬), 投信買賣超市值(百萬)
         -> foreign_net_twd, trust_net_twd (x 1,000,000)
-    月營收盈餘資料/<stamp>.csv       UTF-16, tab
+    月營收盈餘/2330_月營收盈餘.csv
         證券代碼, 年月, 營收發布日, 單月營收(千元), 去年單月營收(千元),
         近 3月累計營收(千元), 去年近 3月累計營收
         -> rev1, rev1_py, rev3, rev3_py
 
 Rules (docs/spec/BUY-v2.0-EXCEL106.md §2-3):
-- Only the newest export of each dataset is read: adjusted prices are restated after every
-  dividend, so rows of different exports must never be mixed. Each export must be a full history.
-- The stock code is the first token of 證券代碼 ("1303 南亞" -> "1303"), kept as a string.
+- Each folder holds exactly one file per stock, with the full history. Adjusted prices are
+  restated after every dividend, so a new export replaces the old files, never sits next to
+  them: two files for one stock in a folder is an error. Every stock of the adjusted prices must
+  have a file in each of the other folders.
+- The stock code is the first token of 證券代碼 ("1303 南亞" -> "1303"), kept as a string; it must
+  match the code in the file name.
 - TEJ writes "." for a missing value; it becomes NaN, never zero. A missing row stays missing.
 - A trading value of 0 (no trades that day) is NaN: it cannot be a denominator.
 - The same (stock, date) twice with different values is an error; identical repeats are dropped.
@@ -43,7 +47,7 @@ TEJ_DIR = REPO_ROOT / "data" / "tej"
 ADJUSTED = "調整股價"
 UNADJUSTED = "未調整股價"
 INSTITUTIONAL = "三大法人買賣超"
-REVENUE = "月營收盈餘資料"
+REVENUE = "月營收盈餘"
 
 # folder -> (TEJ column -> our name, scale applied to the value)
 _DAILY_COLUMNS: dict[str, dict[str, tuple[str, float]]] = {
@@ -124,15 +128,34 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _newest(files: list[Path], folder: Path) -> Path:
-    if not files:
+def _stock_files(folder: Path) -> dict[str, Path]:
+    """code -> its one file in `folder` (the code is the file name up to the first "_")."""
+    if not folder.is_dir():
+        raise TejDataError(f"no folder {folder}")
+    found: dict[str, list[Path]] = {}
+    for path in sorted(folder.glob("*.csv")):
+        found.setdefault(path.name.split("_")[0], []).append(path)
+    if not found:
         raise TejDataError(f"no export in {folder}")
-    return max(files, key=lambda p: p.stem)  # stems are export timestamps
+    twice = {code: [p.name for p in paths] for code, paths in found.items() if len(paths) > 1}
+    if twice:
+        raise TejDataError(
+            f"{folder.name}: more than one file for {twice}; keep only the newest full export"
+        )
+    return {code: paths[0] for code, paths in found.items()}
 
 
-def _read_table(path: Path, encoding: str, sep: str) -> pd.DataFrame:
-    text = path.read_text(encoding=encoding)
-    frame = pd.read_csv(StringIO(text), sep=sep, dtype=str, keep_default_na=False)
+def _files_for(folder: Path, codes: list[str]) -> dict[str, Path]:
+    files = _stock_files(folder)
+    missing = sorted(set(codes) - set(files))
+    if missing:
+        raise TejDataError(f"{folder.name}: no file for {missing}")
+    return {code: files[code] for code in codes}
+
+
+def _read_table(path: Path) -> pd.DataFrame:
+    text = path.read_text(encoding="utf-8-sig")
+    frame = pd.read_csv(StringIO(text), sep=",", dtype=str, keep_default_na=False)
     frame.columns = [c.strip() for c in frame.columns]
     return frame.apply(lambda col: col.str.strip())
 
@@ -175,21 +198,40 @@ def _daily(frame: pd.DataFrame, columns: dict[str, tuple[str, float]], path: Pat
     return out
 
 
-def _read_adjusted(folder: Path) -> tuple[pd.DataFrame, list[Path]]:
-    newest: dict[str, Path] = {}
-    for path in sorted(folder.glob("*_TEJ*.csv")):
-        code = path.name.split("_")[0]
-        if code not in newest or path.stem > newest[code].stem:
-            newest[code] = path
-    if not newest:
-        raise TejDataError(f"no export in {folder}")
+def _check_code(rows: pd.DataFrame, code: str, path: Path) -> None:
+    others = sorted(set(rows["code"]) - {code})
+    if others:
+        raise TejDataError(f"{path.name}: rows for {others}, but the file name says {code}")
+
+
+def _read_daily(files: dict[str, Path], dataset: str) -> pd.DataFrame:
     parts = []
-    for code, path in sorted(newest.items()):
-        rows = _daily(_read_table(path, "utf-8-sig", ","), _DAILY_COLUMNS[ADJUSTED], path)
-        if set(rows["code"]) != {code}:
-            raise TejDataError(f"{path.name}: rows for {sorted(set(rows['code']))}, not {code}")
+    for code, path in files.items():
+        rows = _daily(_read_table(path), _DAILY_COLUMNS[dataset], path)
+        _check_code(rows, code, path)
         parts.append(rows)
-    return pd.concat(parts, ignore_index=True), list(newest.values())
+    return pd.concat(parts, ignore_index=True)
+
+
+def _read_revenue(files: dict[str, Path]) -> pd.DataFrame:
+    parts = []
+    for code, path in files.items():
+        raw = _read_table(path)
+        _require_columns(raw, ["證券代碼", "年月", "營收發布日", *_REVENUE_COLUMNS], path)
+        rows = pd.DataFrame(
+            {
+                "code": raw["證券代碼"].str.split().str[0],
+                "period": raw["年月"],
+                "published_date": _dates(raw["營收發布日"], path),
+            }
+        )
+        for tej, name in _REVENUE_COLUMNS.items():
+            rows[name] = _numbers(raw[tej]).astype(float)
+        _check_code(rows, code, path)
+        parts.append(rows)
+    revenue = pd.concat(parts, ignore_index=True)
+    # Without a publication date we cannot know when it became public: never use it.
+    return revenue[revenue["published_date"].notna()].reset_index(drop=True)
 
 
 def _wide(long: pd.DataFrame, name: str, dates: pd.DatetimeIndex, codes: list[str]) -> pd.DataFrame:
@@ -198,58 +240,43 @@ def _wide(long: pd.DataFrame, name: str, dates: pd.DatetimeIndex, codes: list[st
 
 
 def load_tej(tej_dir: Path = TEJ_DIR, codes: list[str] | None = None) -> TejData:
-    """Read the newest export of every dataset. `codes` restricts the stocks (default: all).
+    """Read every dataset. `codes` restricts the stocks (default: those with adjusted prices).
 
     The trading dates are those of the adjusted prices; the other daily datasets are aligned to
     them, so a day missing from one dataset is NaN there, never filled from a neighbour.
     """
     files: list[SourceFile] = []
 
-    def note(dataset: str, path: Path) -> None:
-        rel = path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path
-        files.append(SourceFile(dataset, str(rel).replace("\\", "/"), _sha256(path)))
+    def note(dataset: str, chosen: dict[str, Path]) -> None:
+        for path in chosen.values():
+            rel = path.relative_to(REPO_ROOT) if path.is_relative_to(REPO_ROOT) else path
+            files.append(SourceFile(dataset, str(rel).replace("\\", "/"), _sha256(path)))
 
-    adjusted, adjusted_files = _read_adjusted(tej_dir / ADJUSTED)
-    for path in adjusted_files:
-        note(ADJUSTED, path)
-    wanted = sorted(set(adjusted["code"])) if codes is None else sorted(codes)
-    missing = sorted(set(wanted) - set(adjusted["code"]))
+    available = _stock_files(tej_dir / ADJUSTED)
+    wanted = sorted(available) if codes is None else sorted(codes)
+    missing = sorted(set(wanted) - set(available))
     if missing:
         raise TejDataError(f"no adjusted prices for {missing}")
-    adjusted = adjusted[adjusted["code"].isin(wanted)]
+    chosen = {code: available[code] for code in wanted}
+    note(ADJUSTED, chosen)
+    adjusted = _read_daily(chosen, ADJUSTED)
     dates = pd.DatetimeIndex(sorted(adjusted["date"].unique()), name="date")
 
     panels = {
         name: _wide(adjusted, name, dates, wanted) for name, _ in _DAILY_COLUMNS[ADJUSTED].values()
     }
     for dataset in (UNADJUSTED, INSTITUTIONAL):
-        folder = tej_dir / dataset
-        path = _newest(sorted(folder.glob("*.csv")), folder)
-        note(dataset, path)
-        long = _daily(_read_table(path, "utf-16", "\t"), _DAILY_COLUMNS[dataset], path)
-        long = long[long["code"].isin(wanted)]
+        chosen = _files_for(tej_dir / dataset, wanted)
+        note(dataset, chosen)
+        long = _read_daily(chosen, dataset)
         for name, _ in _DAILY_COLUMNS[dataset].values():
             panels[name] = _wide(long, name, dates, wanted)
     # No trades that day: the value is not a usable denominator (spec: denominators must be > 0).
     panels["amount_twd"] = panels["amount_twd"].where(panels["amount_twd"] > 0)
 
-    folder = tej_dir / REVENUE
-    path = _newest(sorted(folder.glob("*.csv")), folder)
-    note(REVENUE, path)
-    raw = _read_table(path, "utf-16", "\t")
-    _require_columns(raw, ["證券代碼", "年月", "營收發布日", *_REVENUE_COLUMNS], path)
-    revenue = pd.DataFrame(
-        {
-            "code": raw["證券代碼"].str.split().str[0],
-            "period": raw["年月"],
-            "published_date": _dates(raw["營收發布日"], path),
-        }
-    )
-    for tej, name in _REVENUE_COLUMNS.items():
-        revenue[name] = _numbers(raw[tej]).astype(float)
-    revenue = revenue[revenue["code"].isin(wanted)].reset_index(drop=True)
-    # Without a publication date we cannot know when it became public: never use it.
-    revenue = revenue[revenue["published_date"].notna()].reset_index(drop=True)
+    chosen = _files_for(tej_dir / REVENUE, wanted)
+    note(REVENUE, chosen)
+    revenue = _read_revenue(chosen)
 
     return TejData(panels=panels, revenue=revenue, files=files)
 

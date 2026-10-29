@@ -144,7 +144,7 @@ class MarketFacts(BaseModel):
 
 
 class TejSource(BaseModel):
-    dataset: str  # 調整股價, 未調整股價, 三大法人買賣超, 月營收盈餘資料
+    dataset: str  # 調整股價, 未調整股價, 三大法人買賣超, 月營收盈餘
     files: int
     sha256: str  # over the dataset's files, as read
 

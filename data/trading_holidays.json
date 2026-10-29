@@ -1,6 +1,6 @@
 {
   "source": "https://openapi.twse.com.tw/v1/holidaySchedule/holidaySchedule (fetched 2026-10-15)",
-  "note": "Weekdays and weekend days with no trading in 2026. Weekends are closed anyway. Days the schedule lists as 開始交易日 / 最後交易日 are trading days and are not listed here. Unscheduled closures (typhoons) are added by hand when they happen: 2026-07-10 has no trading data in any exchange or TEJ file.",
+  "note": "Weekdays and weekend days with no trading in 2026. Weekends are closed anyway. Days the schedule lists as 開始交易日 / 最後交易日 are trading days and are not listed here. Unscheduled closures (typhoons) are added by hand when they happen: 2026-07-10 and 2026-10-23 have no trading data in any exchange or TEJ file.",
   "closed": [
     "2026-01-01",
     "2026-02-12",
@@ -24,6 +24,7 @@
     "2026-09-28",
     "2026-10-09",
     "2026-10-10",
+    "2026-10-23",
     "2026-10-25",
     "2026-10-26",
     "2026-12-25"

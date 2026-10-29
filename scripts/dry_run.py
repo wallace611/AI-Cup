@@ -10,7 +10,9 @@ The last day's plan is settled the same way, so the summary covers every plan ma
 
 Engines (dplan.pipeline): agent (default) = quant models + the LLM review, calling the model in
 config/settings.yaml once or more a day; quant = no LLM. Both need the TEJ export through the day
-before the last trade date. No news facts are given: the review sees the quant report only.
+before the last trade date. The agent engine downloads each day's news from the news API
+(dplan.news) where it has batches (from 2026-09-23 on); other days, the review sees the quant
+report only.
 
 Each run writes to its own folder, runs/dryrun/<engine>_<day1>/, never to the real runs/.
 The model may remember how past dates turned out: an agent dry run checks that the pipeline

@@ -10,6 +10,8 @@
 
 需要 Ubuntu、Python 3.11+，以及原專案已備妥的 TEJ 與股票池資料。在 **AI-Cup 專案根目錄**執行：
 
+上游新版讀取器要求每檔股票一份 UTF-8 CSV，營收目錄為 `data/tej/月營收盈餘/`，格式見 [TEJ 拆檔說明](../docs/components/tejprep.md)。若仍保留舊版合併匯出，先在**獨立暫存目錄**用 `tejprep` 拆檔，再只新增缺少的同一資料快照拆檔；不要覆寫原件，也不要直接在原資料目錄執行會取代整個資料夾的 `prepare()`。拆檔僅供本機使用，不提交 Git。
+
 ~~~bash
 python3 -m venv .venv
 source .venv/bin/activate
