@@ -10,14 +10,14 @@ fi
 
 echo "[T07] Offline verification: no network, no LLM calls"
 export DPLAN_LIVE_LLM=0
-python -m pytest -q tests/test_quant_system_study.py
+python -m pytest -q evaluation/tests/test_quant_system_study.py
 test_code=$?
 if [[ $test_code -ne 0 ]]; then
   echo "[T07] Tests failed. Historical replay NOT run."
   exit "$test_code"
 fi
 
-python -m ruff check evaluation/quant_system_study.py tests/test_quant_system_study.py
+python -m ruff check evaluation/quant_system_study.py evaluation/tests/test_quant_system_study.py
 lint_code=$?
 if [[ $lint_code -ne 0 ]]; then
   echo "[T07] Ruff lint failed. Historical replay NOT run."

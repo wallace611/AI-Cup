@@ -12,7 +12,6 @@ httpx>=0.28
 tzdata          # required on Windows for ZoneInfo("Asia/Taipei")
 numpy>=2.4       # quant models: factors, rankings, regressions
 pandas>=3.0
-matplotlib>=3.10  # offline backtest charts
 
 # Dev
 pytest>=9.1
