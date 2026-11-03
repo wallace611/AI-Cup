@@ -7,7 +7,7 @@ Order of work (§1):
     1. keep SELL's combined plan (SELL_ALL and the remaining TRIMs) as the base;
     2. the buyable set: BUY candidates, minus stocks sold / trimmed today, exit intents, the
        re-entry cooldown, odd-lot or non-HOLD holdings and stocks without a traded value (§4);
-    3. new stocks up to 20 holdings, by buy_preference; then cash down to about 15% by the
+    3. new stocks up to 20 holdings, by buy_preference; then cash down to about 20% by the
        allocation rule argmin v_j / b_j, one lot (or a minimum new position) at a time (§6);
     4. only if that plan passes with nothing unresolved: try one confirmed opportunity pair
        (old -> new, Q gap >= 0.25 for 2 days); keep it only if the whole batch still passes.
@@ -354,9 +354,9 @@ def compute_swap(
     """The day's full internal plan, checked as one batch.
 
     Daily (BUY in SIGNAL_BUY mode): the necessary sells, replacement and cash allocation, a
-    compliance fill when the signals cannot keep 20 holdings or cash at most 22%, and at most
+    compliance fill when the signals cannot keep 20 holdings or cash at most 24%, and at most
     one opportunity pair. Day 1 (an empty ledger with no previous state, BUY in INITIAL_BUILD
-    mode): the initial build of 22 stocks with cash near 15%.
+    mode): the initial build of 20 stocks with cash near 20%.
 
     closes: the official T-1 closes (the pipeline's PortfolioContext.prev_close), which the
     D-Plan's order formula will use. A stock not held is then priced at its official close

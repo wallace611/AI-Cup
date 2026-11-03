@@ -73,6 +73,9 @@ class NewsResult(BaseModel):
     observations: int
     id_map: dict[str, str]  # our id -> "<batch_id>:<their id>"
     dropped: list[str]  # what was left out, and why
+    # use_latest only: the window end of /batches/latest, and the cutoff dates it was used for
+    latest_window_end: str | None = None
+    from_latest: list[date] = []
 
 
 def cutoff_dates(trade_date: date) -> list[date]:
@@ -101,11 +104,14 @@ def _get(client: httpx.Client, url: str, params: dict[str, str] | None = None) -
     raise NewsError(f"{url}: failed after {ATTEMPTS} attempts: {last}")
 
 
+def _window_end(cutoff: date) -> str:
+    return f"{cutoff.isoformat()}T22:00:00+08:00"
+
+
 def _batch_for(client: httpx.Client, base: str, cutoff: date) -> dict[str, Any] | None:
-    """The newest published batch whose window ends at cutoff 22:00, or None."""
+    """The newest published batch in the date index whose window ends at cutoff 22:00, or None."""
     listing = _get(client, f"{base}/batches", {"date": cutoff.isoformat()})
-    wanted = f"{cutoff.isoformat()}T22:00:00+08:00"
-    items = [m for m in listing.get("items") or [] if m.get("window_end") == wanted]
+    items = [m for m in listing.get("items") or [] if m.get("window_end") == _window_end(cutoff)]
     items = [m for m in items if m.get("status") == "ready"]
     return max(items, key=lambda m: m.get("completed_at") or "") if items else None
 
@@ -193,18 +199,35 @@ def merge_batches(
 
 
 def fetch_news(
-    trade_date: date, out_dir: Path, *, api_url: str, client: httpx.Client | None = None
+    trade_date: date,
+    out_dir: Path,
+    *,
+    api_url: str,
+    client: httpx.Client | None = None,
+    use_latest: bool = False,
 ) -> NewsResult:
     """Download the news batches for trade_date and write runs/<T>/ (see the module docstring).
 
+    The API's date index may lack the daily batches (only /batches/latest reaches them).
+    use_latest also takes /batches/latest for a cutoff date the index does not list, when the
+    latest batch's window ends at that cutoff: never a batch outside trade_date's cutoff dates.
     Raises NewsError when the API cannot be read; a missing batch is reported, not an error.
     """
     http = client or httpx.Client(follow_redirects=True)
     base = api_url.rstrip("/")
     cutoffs = cutoff_dates(trade_date)
-    downloaded, manifests, missing, news_only = [], [], [], []
+    latest = _get(http, f"{base}/batches/latest") if use_latest else None
+    downloaded, manifests, missing, news_only, from_latest = [], [], [], [], []
     for cutoff in cutoffs:
         manifest = _batch_for(http, base, cutoff)
+        if (
+            manifest is None
+            and latest
+            and latest.get("window_end") == _window_end(cutoff)
+            and latest.get("status") == "ready"
+        ):
+            manifest = latest
+            from_latest.append(cutoff)
         if manifest is None:
             missing.append(cutoff)
             continue
@@ -247,6 +270,8 @@ def fetch_news(
         observations=len(observations),
         id_map=id_map,
         dropped=dropped,
+        latest_window_end=latest.get("window_end") if latest else None,
+        from_latest=from_latest,
     )
     if observations:
         (out_dir / "sources.json").write_text(

@@ -10,7 +10,7 @@
 | HOLD | `hold.py` | 每檔持股：健康續抱／拉回觀察（最多 3 天）／風險觀察 |
 | TRIM | `trim.py` | 風險觀察的持股分級減碼 25%／50%／75%；超過上限的減到 9.5% |
 | SELL | `sell.py` | 硬風險立即出清；嚴重弱化、減碼後仍弱要連續 2 天；和 TRIM 合併成一份賣出計畫 |
-| SWAP | `swap.py` | 補到 20 檔、現金配置到約 15%、最多一組換股；訊號不夠時用合規配置補足；第一天建倉 22 檔 |
+| SWAP | `swap.py` | 補到 20 檔、現金配置到約 20%、最多一組換股；訊號不夠時用合規配置補足；第一天建倉 20 檔 |
 | 規則檢查 | `compliance.py` | 計畫用和 Validator 同一套規則檢查（官方公式、檔數、現金、上限、Active Share） |
 | 審查規則 | `review.py` | LLM 每檔可以選什麼、選了會改變什麼、效果持續幾天（見 [review.md](review.md)） |
 | pipeline 的 quant 階段 | `day.py` | 讀前一天的狀態、跑五個模組、寫出 `runs/<日期>/quant/`；`prepare_day` / `plan_day` 讓 review 用不同的選擇重跑 SWAP |

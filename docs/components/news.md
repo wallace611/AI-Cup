@@ -16,6 +16,7 @@ API 每天 22:00 截止出一批：「前一天 22:00 到當天 22:00」的新�
 ## 怎麼處理
 
 - 同一個截止日有好幾批時，用最新完成、事實已整理好（`observation_ready`）的那批。
+- API 的日期索引可能沒有每日批次。`use_latest=True`（命令列 `--news-latest`）會在日期查不到時改看 `/batches/latest`，它的截止日在 T 的範圍內才用，記在 `from_latest`。
 - 各批的 ID 都從 S1、O1 開始，合併時**重新編號**成 S1–S899、O1–O499（量化事實用 S901、O501 以上）；`news/batches.json` 的 `id_map` 記錄每個 ID 原本是哪一批的哪一個。
 - 來源用官方 JSON Schema 檢查、事實用 `Observation` 格式檢查（數值只能是數字），而且**事實的每個數值都要出現在它引用的原文段落（`evidence`）裡**；不合格的丟掉（來源被丟掉時，引用它的事實也一起丟掉），原因寫在 `news/batches.json` 的 `dropped`。
 - 每則事實的證據**直接提到**哪些股票寫在 `news_links.json`，review 會把它列在那檔底下（`news naming it: O3, O7`）。
