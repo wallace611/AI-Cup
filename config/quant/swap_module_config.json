@@ -2,7 +2,7 @@
   "version": "SWAP-v1.0-EXCEL106",
   "sell_config": "sell_module_config.json",
   "parameters": {
-    "target_cash_ratio": 0.15,
+    "target_cash_ratio": 0.20,
     "max_buy_target_weight": 0.08,
     "min_new_position_weight": 0.01,
     "group_cap": 0.30,
@@ -16,7 +16,7 @@
     "max_opportunity_pairs": 1,
     "max_opportunity_sell_weight": 0.10,
     "max_allocation_steps": 200000,
-    "compliance_cash_ratio": 0.22,
+    "compliance_cash_ratio": 0.24,
     "initial_build_holdings": 20
   }
 }

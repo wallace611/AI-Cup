@@ -275,7 +275,7 @@ def inference_text(
     if row.origin == "COMPLIANCE_FILL":
         verb = "新建倉" if row.action == "BUY" else "加碼"
         return (
-            f"今日買進訊號不足以維持持股 20–30 檔且現金不超過 22% 的配置，自資料完整的研究池股票中"
+            f"今日買進訊號不足以維持持股 20–30 檔且現金不超過 24% 的配置，自資料完整的研究池股票中"
             f"依總分由高到低補入：{name} {_rank(s)}，{verb}至{w}。此筆是為符合組合規定的配置，"
             "不是進場訊號。",
             f"合規配置{verb}，{w}",

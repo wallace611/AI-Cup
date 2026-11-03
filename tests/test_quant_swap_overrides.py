@@ -23,8 +23,8 @@ def run(data, pool, inputs, overrides=None, previous=None):  # noqa: ANN001, ANN
 
 
 def eighteen(data, pool):  # noqa: ANN001, ANN201
-    """18 holdings of 4.5%, cash 19%: the signals buy S00 and S01 to reach 20."""
-    return day(data, pool, book(data, HELD, 45e6), ["S00", "S01"], cash=1.9e8)
+    """18 holdings of 4.5% of 1e9, cash 2.4e8 (23%): the signals buy S00 and S01 to reach 20."""
+    return day(data, pool, book(data, HELD, 45e6), ["S00", "S01"], cash=2.4e8)
 
 
 def with_trim(inputs, code: str, over_weight: bool = False):  # noqa: ANN001, ANN201
