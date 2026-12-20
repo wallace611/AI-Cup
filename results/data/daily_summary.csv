@@ -1,0 +1,25 @@
+trade_date,prev_nav_twd,holdings_before,holdings_after,buy_orders,sell_orders,buy_value_twd,sell_value_twd,turnover_pct_nav,est_cash_pct_after,max_weight_pct_after,regime,stance,net_exposure_intent,validator,llm_input_tokens,llm_output_tokens,code_version
+2026-10-27,1000000000,0,20,20,0,849095300,0,84.91,15.09,7.99,risk_off,defensive,increase,OK: no findings,6462,3743,git:c6ab942
+2026-10-28,995542448,20,20,0,0,0,0,0.0,14.58,8.03,risk_off,defensive,hold,OK: no findings,9838,3452,git:e6b755a
+2026-10-29,1013174631,20,20,0,0,0,0,0.0,14.32,7.82,neutral,defensive,hold,OK: no findings,9585,3512,git:e6b755a
+2026-10-30,990578831,20,20,1,1,10450000,26068000,3.69,16.22,8.07,risk_off,defensive,hold,OK: no findings,9161,3269,git:e6b755a
+2026-11-02,969544861,20,20,13,5,38939400,92465500,13.55,22.03,8.35,risk_off,defensive,reduce,OK: no findings,17538,3657,git:e6b755a
+2026-11-03,968140461,20,20,12,4,106461500,107391300,22.09,22.04,8.34,risk_off,defensive,hold,OK: no findings,9002,3723,git:e6b755a
+2026-11-04,942342994,20,20,14,8,183466500,199295000,40.62,24.08,8.54,risk_off,defensive,hold,OK: no findings,11522,4027,git:5520b55
+2026-11-05,936921922,20,20,12,7,172198500,168715500,36.39,23.67,8.72,risk_off,defensive,hold,OK: no findings,9038,3919,git:5520b55
+2026-11-06,903767351,20,20,15,12,318864800,311181500,69.71,24.09,9.04,risk_off,defensive,hold,OK: no findings,12446,4280,git:5520b55
+2026-11-09,877183895,20,20,16,16,411711300,405241000,93.13,24.18,9.43,risk_off,defensive,hold,OK: no findings,14060,4377,git:5520b55
+2026-11-10,904822937,20,20,14,15,424300400,430611000,94.48,24.18,8.89,risk_off,defensive,hold,OK: no findings,11765,4763,git:5520b55
+2026-11-11,919642887,20,20,15,15,443683700,450435800,97.22,24.19,8.78,risk_off,defensive,hold,OK: no findings,12867,4991,git:5520b55
+2026-11-12,939118426,20,20,5,4,307724200,110578650,44.54,3.07,23.97,risk_off,defensive,increase,OK: no findings,10285,3559,git:8427b9a
+2026-11-13,915062450,20,20,3,3,51153000,50970000,11.16,2.98,24.04,risk_off,defensive,hold,OK: no findings,11769,3603,git:8427b9a
+2026-11-16,926340065,20,20,13,11,306971500,310250000,66.63,3.18,23.85,risk_off,defensive,hold,OK: no findings,18308,4965,git:8427b9a
+2026-11-17,866164688,20,20,10,9,154253300,152741000,35.44,2.99,24.04,risk_off,defensive,hold,OK: no findings,9238,3949,git:8427b9a
+2026-11-18,832703702,20,20,5,2,32086000,31777500,7.67,3.02,24.5,risk_off,defensive,hold,OK: no findings,8845,3553,git:8427b9a
+2026-11-19,842865635,20,20,6,2,79432000,79906500,18.9,3.04,24.26,risk_off,defensive,hold,OK: no findings,8595,3301,git:8427b9a
+2026-11-20,793577673,20,20,4,3,28485500,28747000,7.21,2.96,23.82,risk_off,defensive,hold,OK: no findings,7963,3439,git:8427b9a
+2026-11-23,743833073,20,20,1,0,1295000,0,0.17,2.94,24.2,risk_off,defensive,hold,OK: no findings,14407,3627,git:8427b9a
+2026-11-24,758828576,20,20,4,2,65797000,66315000,17.41,2.95,24.08,risk_off,defensive,hold,OK: no findings,8269,3467,git:8427b9a
+2026-11-25,818618152,20,20,10,6,137892500,140268000,33.98,3.03,23.97,risk_off,defensive,hold,OK: no findings,10049,4135,git:8427b9a
+2026-11-26,773539300,20,20,5,2,35845000,32730500,8.87,2.87,24.46,risk_off,defensive,hold,OK: no findings,8281,3611,git:8427b9a
+2026-11-27,804501866,20,20,16,9,174521000,179028300,43.95,3.1,23.46,risk_off,defensive,hold,OK: no findings,10325,4708,git:8427b9a
