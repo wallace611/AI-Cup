@@ -1,0 +1,1826 @@
+{
+  "schema_version": "4.3",
+  "doc_type": "D-Plan",
+  "team_id": "TEAM_11381",
+  "trade_date": "2026-11-10",
+  "sources": [
+    {
+      "source_id": "S1",
+      "authority": "vendor",
+      "url": "https://www.tej.com.tw/",
+      "name": "TEJ 調整股價（106 個匯出檔，sha256 3ffb7f7aa3e5）",
+      "content_as_of": "2026-11-09T13:30:00+08:00"
+    },
+    {
+      "source_id": "S2",
+      "authority": "vendor",
+      "url": "https://www.tej.com.tw/",
+      "name": "TEJ 未調整股價（106 個匯出檔，sha256 89903e0e575c）",
+      "content_as_of": "2026-11-09T13:30:00+08:00"
+    },
+    {
+      "source_id": "S3",
+      "authority": "vendor",
+      "url": "https://www.tej.com.tw/",
+      "name": "TEJ 三大法人買賣超（106 個匯出檔，sha256 301aeeb51859）",
+      "content_as_of": "2026-11-09T13:30:00+08:00"
+    },
+    {
+      "source_id": "S4",
+      "authority": "vendor",
+      "url": "https://www.tej.com.tw/",
+      "name": "TEJ 月營收盈餘（106 個匯出檔，sha256 fbd1ec983c8c）",
+      "content_as_of": "2026-11-09T00:00:00+08:00"
+    },
+    {
+      "source_id": "S5",
+      "authority": "twse",
+      "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261109&type=ALLBUT0999&response=json",
+      "name": "證交所 2026-11-09 收盤行情",
+      "content_as_of": "2026-11-09T13:30:00+08:00",
+      "fetched_at": "2026-11-09T23:06:33+08:00"
+    },
+    {
+      "source_id": "S6",
+      "authority": "tpex",
+      "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026%2F11%2F09&response=json",
+      "name": "櫃買中心 2026-11-09 收盤行情",
+      "content_as_of": "2026-11-09T13:30:00+08:00",
+      "fetched_at": "2026-11-09T23:06:33+08:00"
+    },
+    {
+      "source_id": "S7",
+      "authority": "media",
+      "url": "https://news.cnyes.com/news/id/6653599",
+      "name": "營收速報  - 金居(8358)10月營收11.08億元年增率高達57.95％",
+      "published_at": "2026-11-09T17:51:49+08:00",
+      "content_as_of": "2026-11-09T17:51:49+08:00",
+      "fetched_at": "2026-11-09T22:00:31+08:00"
+    },
+    {
+      "source_id": "S8",
+      "authority": "media",
+      "url": "https://news.cnyes.com/news/id/6653559",
+      "name": "營收速報  - 華碩(2357)10月營收1,076.20億元年增率高達62.25％",
+      "published_at": "2026-11-09T17:50:58+08:00",
+      "content_as_of": "2026-11-09T17:50:58+08:00",
+      "fetched_at": "2026-11-09T22:00:32+08:00"
+    },
+    {
+      "source_id": "S9",
+      "authority": "media",
+      "url": "https://news.cnyes.com/news/id/6653557",
+      "name": "營收速報  - 光寶科(2301)10月營收200.71億元年增率高達32.01％",
+      "published_at": "2026-11-09T17:50:56+08:00",
+      "content_as_of": "2026-11-09T17:50:56+08:00",
+      "fetched_at": "2026-11-09T22:00:21+08:00"
+    },
+    {
+      "source_id": "S10",
+      "authority": "media",
+      "url": "https://news.cnyes.com/news/id/6653506",
+      "name": "華碩伺服器出貨強勁 10月營收突破千億元規模創新高",
+      "published_at": "2026-11-09T17:00:11+08:00",
+      "content_as_of": "2026-11-09T17:00:11+08:00",
+      "fetched_at": "2026-11-09T22:00:21+08:00"
+    },
+    {
+      "source_id": "S11",
+      "authority": "media",
+      "url": "https://news.cnyes.com/news/id/6653281",
+      "name": "〈電子五哥營收〉廣達前10月營收3.31兆元續創同期高 本周法說聚焦AI伺服器展望",
+      "published_at": "2026-11-09T15:57:46+08:00",
+      "content_as_of": "2026-11-09T15:57:46+08:00",
+      "fetched_at": "2026-11-09T22:00:22+08:00"
+    },
+    {
+      "source_id": "S12",
+      "authority": "media",
+      "url": "https://news.cnyes.com/news/id/6652604",
+      "name": "AI資本支出一停台灣GDP成長恐少3個百分點？凱投宏觀警告：2028年轉為下滑",
+      "published_at": "2026-11-09T21:10:04+08:00",
+      "content_as_of": "2026-11-09T21:10:04+08:00",
+      "fetched_at": "2026-11-09T22:00:20+08:00"
+    }
+  ],
+  "observations": [
+    {
+      "obs_id": "O1",
+      "source_ref": [
+        "S1"
+      ],
+      "statement": "2026-11-09 收盤，研究池 106 檔中 2 檔（2%）收在 20 日均線之上，近 20 日報酬中位數 -26.95%",
+      "values": {
+        "above_ma20_pct": 1.89,
+        "median_ret20_pct": -26.95
+      },
+      "topic": "pool_breadth"
+    },
+    {
+      "obs_id": "O2",
+      "source_ref": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "statement": "族群輪動分數前三：電信雲端、資料中心與 AI 服務（分數 +0.38，近 20 日相對研究池 +42.3%）、AI 伺服器、整機與 AI PC（分數 +0.34，近 20 日相對研究池 +21.6%）、邊緣 AI、工業電腦與視覺感測（分數 +0.14，近 20 日相對研究池 +10.5%）",
+      "values": {
+        "group1_score": 0.375,
+        "group1_rs20_pct": 42.29,
+        "group2_score": 0.339,
+        "group2_rs20_pct": 21.6,
+        "group3_score": 0.136,
+        "group3_rs20_pct": 10.53
+      },
+      "topic": "sector_rotation"
+    },
+    {
+      "obs_id": "O3",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "1815 富喬（PCB、CCL 與高速材料）前日收盤 129 元；近 20 日報酬 -2.6%；收盤距 20 日均線 -0.48 ATR；自 20 日高點回落 1.93 ATR；外資、投信近 5 日淨買超占成交值 -5.9%、+1.0%；2026 年 10 月營收年增 +85.6%；占可交易淨值 8.51%",
+      "values": {
+        "close": 129.0,
+        "ret20_pct": -2.6415,
+        "ma_distance_atr": -0.4826,
+        "pullback_atr": 1.9305,
+        "foreign_5d_pct": -5.8757,
+        "trust_5d_pct": 0.9937,
+        "revenue_yoy_pct": 85.6186,
+        "revenue_yoy3_pct": 82.4374,
+        "weight_pct": 8.5114
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O4",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2059 川湖（電源、散熱、機構與連接）前日收盤 8010 元；近 20 日報酬 -32.1%；收盤距 20 日均線 -2.61 ATR；外資、投信近 5 日淨買超占成交值 -0.4%、+11.2%；2026 年 10 月營收年增 +191.1%",
+      "values": {
+        "close": 8010.0,
+        "ret20_pct": -32.0611,
+        "ma_distance_atr": -2.6106,
+        "foreign_5d_pct": -0.363,
+        "trust_5d_pct": 11.1802,
+        "revenue_yoy_pct": 191.0633,
+        "revenue_yoy3_pct": 242.0427
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O5",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2301 光寶科（電源、散熱、機構與連接）前日收盤 217.5 元；近 20 日報酬 -27.5%；收盤距 20 日均線 -2.48 ATR；自 20 日高點回落 5.63 ATR；外資、投信近 5 日淨買超占成交值 -12.7%、-0.4%；2026 年 10 月營收年增 +32.0%；占可交易淨值 2.91%",
+      "values": {
+        "close": 217.5,
+        "ret20_pct": -27.5,
+        "ma_distance_atr": -2.4754,
+        "pullback_atr": 5.6338,
+        "foreign_5d_pct": -12.6747,
+        "trust_5d_pct": -0.3825,
+        "revenue_yoy_pct": 32.01,
+        "revenue_yoy3_pct": 26.4199,
+        "weight_pct": 2.9086
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O6",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2313 華通（PCB、CCL 與高速材料）前日收盤 174.5 元；近 20 日報酬 -29.1%；收盤距 20 日均線 -2.66 ATR；自 20 日高點回落 4.76 ATR；外資、投信近 5 日淨買超占成交值 -10.0%、+2.1%；2026 年 10 月營收年增 +24.7%；占可交易淨值 3.20%",
+      "values": {
+        "close": 174.5,
+        "ret20_pct": -29.065,
+        "ma_distance_atr": -2.6559,
+        "pullback_atr": 4.7619,
+        "foreign_5d_pct": -9.9748,
+        "trust_5d_pct": 2.1044,
+        "revenue_yoy_pct": 24.7386,
+        "revenue_yoy3_pct": 15.7271,
+        "weight_pct": 3.2014
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O7",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2330 台積電（AI 運算、ASIC 與控制晶片）前日收盤 2235 元；近 20 日報酬 -13.5%；收盤距 20 日均線 -2.52 ATR；外資、投信近 5 日淨買超占成交值 -25.1%、+5.8%；2026 年 9 月營收年增 +54.6%",
+      "values": {
+        "close": 2235.0,
+        "ret20_pct": -13.5397,
+        "ma_distance_atr": -2.5234,
+        "foreign_5d_pct": -25.1151,
+        "trust_5d_pct": 5.7813,
+        "revenue_yoy_pct": 54.6486,
+        "revenue_yoy3_pct": 50.9461
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O8",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2337 旺宏（晶圓代工、記憶體與資料儲存）前日收盤 83.3 元；近 20 日報酬 -29.4%；收盤距 20 日均線 -2.43 ATR；外資、投信近 5 日淨買超占成交值 -6.4%、-0.0%；2026 年 10 月營收年增 +217.2%",
+      "values": {
+        "close": 83.3,
+        "ret20_pct": -29.4068,
+        "ma_distance_atr": -2.4269,
+        "foreign_5d_pct": -6.4488,
+        "trust_5d_pct": -0.0486,
+        "revenue_yoy_pct": 217.192,
+        "revenue_yoy3_pct": 207.2531
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O9",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2344 華邦電（晶圓代工、記憶體與資料儲存）前日收盤 132.5 元；近 20 日報酬 -26.2%；收盤距 20 日均線 -2.26 ATR；外資、投信近 5 日淨買超占成交值 -14.7%、-1.5%；2026 年 10 月營收年增 +257.0%",
+      "values": {
+        "close": 132.5,
+        "ret20_pct": -26.1838,
+        "ma_distance_atr": -2.2621,
+        "foreign_5d_pct": -14.6559,
+        "trust_5d_pct": -1.4883,
+        "revenue_yoy_pct": 256.9591,
+        "revenue_yoy3_pct": 266.6916
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O10",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2345 智邦（高速網路、光通訊與 CPO）前日收盤 1405 元；近 20 日報酬 -30.3%；收盤距 20 日均線 -2.97 ATR；外資、投信近 5 日淨買超占成交值 -5.0%、+0.3%；2026 年 10 月營收年增 +91.2%",
+      "values": {
+        "close": 1405.0,
+        "ret20_pct": -30.273,
+        "ma_distance_atr": -2.9674,
+        "foreign_5d_pct": -5.0116,
+        "trust_5d_pct": 0.324,
+        "revenue_yoy_pct": 91.1551,
+        "revenue_yoy3_pct": 71.7578
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O11",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2357 華碩（AI 伺服器、整機與 AI PC）前日收盤 860 元；近 20 日報酬 -13.0%；收盤距 20 日均線 -2.29 ATR；自 20 日高點回落 3.78 ATR；外資、投信近 5 日淨買超占成交值 -11.3%、+6.3%；2026 年 10 月營收年增 +62.2%；占可交易淨值 4.75%",
+      "values": {
+        "close": 860.0,
+        "ret20_pct": -13.0435,
+        "ma_distance_atr": -2.2944,
+        "pullback_atr": 3.7778,
+        "foreign_5d_pct": -11.2525,
+        "trust_5d_pct": 6.3266,
+        "revenue_yoy_pct": 62.248,
+        "revenue_yoy3_pct": 41.5972,
+        "weight_pct": 4.7523
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O12",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2376 技嘉（AI 伺服器、整機與 AI PC）前日收盤 309.5 元；近 20 日報酬 -15.3%；收盤距 20 日均線 -2.57 ATR；自 20 日高點回落 4.11 ATR；外資、投信近 5 日淨買超占成交值 -2.2%、+5.5%；2026 年 10 月營收年增 +136.7%；占可交易淨值 4.34%",
+      "values": {
+        "close": 309.5,
+        "ret20_pct": -15.3215,
+        "ma_distance_atr": -2.572,
+        "pullback_atr": 4.1075,
+        "foreign_5d_pct": -2.2038,
+        "trust_5d_pct": 5.5454,
+        "revenue_yoy_pct": 136.7242,
+        "revenue_yoy3_pct": 121.3814,
+        "weight_pct": 4.3441
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O13",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2379 瑞昱（高速網路、光通訊與 CPO）前日收盤 743 元；近 20 日報酬 +0.3%；收盤距 20 日均線 -0.67 ATR；自 20 日高點回落 1.72 ATR；外資、投信近 5 日淨買超占成交值 -5.3%、+8.5%；2026 年 10 月營收年增 +32.1%；占可交易淨值 0.57%",
+      "values": {
+        "close": 743.0,
+        "ret20_pct": 0.2699,
+        "ma_distance_atr": -0.6748,
+        "pullback_atr": 1.7192,
+        "foreign_5d_pct": -5.31,
+        "trust_5d_pct": 8.5209,
+        "revenue_yoy_pct": 32.1112,
+        "revenue_yoy3_pct": 27.7031,
+        "weight_pct": 0.5748
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O14",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2395 研華（邊緣 AI、工業電腦與視覺感測）前日收盤 583 元；近 20 日報酬 -20.5%；收盤距 20 日均線 -2.80 ATR；外資、投信近 5 日淨買超占成交值 +4.8%、+1.1%；2026 年 10 月營收年增 +88.4%",
+      "values": {
+        "close": 583.0,
+        "ret20_pct": -20.4638,
+        "ma_distance_atr": -2.7957,
+        "foreign_5d_pct": 4.8434,
+        "trust_5d_pct": 1.065,
+        "revenue_yoy_pct": 88.4171,
+        "revenue_yoy3_pct": 82.8019
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O15",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2412 中華電（電信雲端、資料中心與 AI 服務）前日收盤 159 元；近 20 日報酬 +9.3%；收盤距 20 日均線 +0.98 ATR；自 20 日高點回落 1.30 ATR；外資、投信近 5 日淨買超占成交值 +13.3%、+5.1%；2026 年 9 月營收年增 +20.9%；占可交易淨值 8.89%",
+      "values": {
+        "close": 159.0,
+        "ret20_pct": 9.2784,
+        "ma_distance_atr": 0.9783,
+        "pullback_atr": 1.3043,
+        "foreign_5d_pct": 13.3467,
+        "trust_5d_pct": 5.0516,
+        "revenue_yoy_pct": 20.8548,
+        "revenue_yoy3_pct": 16.6922,
+        "weight_pct": 8.8917
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O16",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "2454 聯發科（AI 運算、ASIC 與控制晶片）前日收盤 3725 元；近 20 日報酬 -23.0%；收盤距 20 日均線 -1.48 ATR；自 20 日高點回落 4.18 ATR；外資、投信近 5 日淨買超占成交值 -24.1%、+4.4%；2026 年 9 月營收年增 +2.0%；占可交易淨值 3.71%",
+      "values": {
+        "close": 3725.0,
+        "ret20_pct": -22.9576,
+        "ma_distance_atr": -1.4789,
+        "pullback_atr": 4.182,
+        "foreign_5d_pct": -24.1208,
+        "trust_5d_pct": 4.3842,
+        "revenue_yoy_pct": 1.9684,
+        "revenue_yoy3_pct": 18.2699,
+        "weight_pct": 3.7051
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O17",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3008 大立光（邊緣 AI、工業電腦與視覺感測）前日收盤 4925 元；近 20 日報酬 -28.0%；收盤距 20 日均線 -2.17 ATR；外資、投信近 5 日淨買超占成交值 +2.0%、-0.3%；2026 年 10 月營收年增 -7.0%",
+      "values": {
+        "close": 4925.0,
+        "ret20_pct": -28.0497,
+        "ma_distance_atr": -2.1706,
+        "foreign_5d_pct": 1.9747,
+        "trust_5d_pct": -0.3078,
+        "revenue_yoy_pct": -7.0476,
+        "revenue_yoy3_pct": -10.1067
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O18",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3045 台灣大（電信雲端、資料中心與 AI 服務）前日收盤 131 元；近 20 日報酬 +6.9%；收盤距 20 日均線 +0.07 ATR；自 20 日高點回落 1.24 ATR；外資、投信近 5 日淨買超占成交值 -2.8%、+15.0%；2026 年 9 月營收年增 +10.3%；占可交易淨值 8.19%",
+      "values": {
+        "close": 131.0,
+        "ret20_pct": 6.9388,
+        "ma_distance_atr": 0.0698,
+        "pullback_atr": 1.2403,
+        "foreign_5d_pct": -2.82,
+        "trust_5d_pct": 14.9814,
+        "revenue_yoy_pct": 10.3466,
+        "revenue_yoy3_pct": 8.6873,
+        "weight_pct": 8.1945
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O19",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3131 弘塑（半導體設備、材料與廠務）前日收盤 1580 元；近 20 日報酬 -35.5%；收盤距 20 日均線 -3.27 ATR；自 20 日高點回落 7.13 ATR；外資、投信近 5 日淨買超占成交值 +10.5%、+0.7%；2026 年 9 月營收年增 +61.9%；占可交易淨值 3.32%",
+      "values": {
+        "close": 1580.0,
+        "ret20_pct": -35.5102,
+        "ma_distance_atr": -3.2736,
+        "pullback_atr": 7.1321,
+        "foreign_5d_pct": 10.4655,
+        "trust_5d_pct": 0.6569,
+        "revenue_yoy_pct": 61.885,
+        "revenue_yoy3_pct": 48.7256,
+        "weight_pct": 3.3178
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O20",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3211 順達（電源、散熱、機構與連接）前日收盤 253.5 元；近 20 日報酬 -34.9%；收盤距 20 日均線 -3.58 ATR；外資、投信近 5 日淨買超占成交值 +16.6%、-9.2%；2026 年 10 月營收年增 -17.5%",
+      "values": {
+        "close": 253.5,
+        "ret20_pct": -34.9166,
+        "ma_distance_atr": -3.578,
+        "foreign_5d_pct": 16.6211,
+        "trust_5d_pct": -9.1926,
+        "revenue_yoy_pct": -17.5216,
+        "revenue_yoy3_pct": -9.1115
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O21",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3227 原相（邊緣 AI、工業電腦與視覺感測）前日收盤 176 元；近 20 日報酬 -5.6%；收盤距 20 日均線 -1.16 ATR；自 20 日高點回落 2.33 ATR；外資、投信近 5 日淨買超占成交值 +0.7%、+3.2%；2026 年 10 月營收年增 +3.0%；占可交易淨值 2.04%",
+      "values": {
+        "close": 176.0,
+        "ret20_pct": -5.63,
+        "ma_distance_atr": -1.1628,
+        "pullback_atr": 2.3256,
+        "foreign_5d_pct": 0.721,
+        "trust_5d_pct": 3.1793,
+        "revenue_yoy_pct": 3.0347,
+        "revenue_yoy3_pct": 7.5923,
+        "weight_pct": 2.0424
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O22",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3260 威剛（晶圓代工、記憶體與資料儲存）前日收盤 305 元；近 20 日報酬 -16.4%；收盤距 20 日均線 -1.90 ATR；自 20 日高點回落 3.47 ATR；外資、投信近 5 日淨買超占成交值 -5.1%、+2.0%；2026 年 10 月營收年增 +282.3%；占可交易淨值 4.48%",
+      "values": {
+        "close": 305.0,
+        "ret20_pct": -16.4384,
+        "ma_distance_atr": -1.9014,
+        "pullback_atr": 3.4722,
+        "foreign_5d_pct": -5.1395,
+        "trust_5d_pct": 1.9704,
+        "revenue_yoy_pct": 282.3418,
+        "revenue_yoy3_pct": 252.0686,
+        "weight_pct": 4.4832
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O23",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3264 欣銓（先進封裝、IC 測試與載板）前日收盤 180.5 元；近 20 日報酬 -27.8%；收盤距 20 日均線 -2.99 ATR；外資、投信近 5 日淨買超占成交值 -9.1%、+0.2%；2026 年 10 月營收年增 +47.9%",
+      "values": {
+        "close": 180.5,
+        "ret20_pct": -27.8,
+        "ma_distance_atr": -2.989,
+        "foreign_5d_pct": -9.1244,
+        "trust_5d_pct": 0.2158,
+        "revenue_yoy_pct": 47.8679,
+        "revenue_yoy3_pct": 47.1316
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O24",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3665 貿聯-KY（電源、散熱、機構與連接）前日收盤 1420 元；近 20 日報酬 -38.7%；收盤距 20 日均線 -3.32 ATR；外資、投信近 5 日淨買超占成交值 -11.8%、+7.1%；2026 年 10 月營收年增 +80.0%",
+      "values": {
+        "close": 1420.0,
+        "ret20_pct": -38.6609,
+        "ma_distance_atr": -3.3169,
+        "foreign_5d_pct": -11.8266,
+        "trust_5d_pct": 7.1131,
+        "revenue_yoy_pct": 79.9921,
+        "revenue_yoy3_pct": 57.7509
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O25",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "3680 家登（半導體設備、材料與廠務）前日收盤 422 元；近 20 日報酬 -25.6%；收盤距 20 日均線 -2.75 ATR；外資、投信近 5 日淨買超占成交值 -17.7%、-0.7%；2026 年 9 月營收年增 +67.7%",
+      "values": {
+        "close": 422.0,
+        "ret20_pct": -25.5732,
+        "ma_distance_atr": -2.7527,
+        "foreign_5d_pct": -17.7005,
+        "trust_5d_pct": -0.7452,
+        "revenue_yoy_pct": 67.7443,
+        "revenue_yoy3_pct": 62.9448
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O26",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "4904 遠傳（電信雲端、資料中心與 AI 服務）前日收盤 106 元；近 20 日報酬 +0.0%；收盤距 20 日均線 -1.78 ATR；自 20 日高點回落 2.95 ATR；外資、投信近 5 日淨買超占成交值 -9.3%、+12.1%；2026 年 9 月營收年增 +8.7%；占可交易淨值 2.14%",
+      "values": {
+        "close": 106.0,
+        "ret20_pct": 0.0,
+        "ma_distance_atr": -1.7787,
+        "pullback_atr": 2.9508,
+        "foreign_5d_pct": -9.321,
+        "trust_5d_pct": 12.1493,
+        "revenue_yoy_pct": 8.7053,
+        "revenue_yoy3_pct": 12.7583,
+        "weight_pct": 2.1438
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O27",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "5289 宜鼎（晶圓代工、記憶體與資料儲存）前日收盤 925 元；近 20 日報酬 -26.6%；收盤距 20 日均線 -2.60 ATR；自 20 日高點回落 4.91 ATR；外資、投信近 5 日淨買超占成交值 +5.7%、+0.1%；2026 年 10 月營收年增 +454.6%；占可交易淨值 3.88%",
+      "values": {
+        "close": 925.0,
+        "ret20_pct": -26.5873,
+        "ma_distance_atr": -2.5956,
+        "pullback_atr": 4.9084,
+        "foreign_5d_pct": 5.7233,
+        "trust_5d_pct": 0.0504,
+        "revenue_yoy_pct": 454.5788,
+        "revenue_yoy3_pct": 520.5828,
+        "weight_pct": 3.8847
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O28",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "5483 中美晶（半導體設備、材料與廠務）前日收盤 152.5 元；近 20 日報酬 -31.9%；收盤距 20 日均線 -2.71 ATR；自 20 日高點回落 5.46 ATR；外資、投信近 5 日淨買超占成交值 -4.9%、+1.4%；2026 年 10 月營收年增 +13.2%；占可交易淨值 3.86%",
+      "values": {
+        "close": 152.5,
+        "ret20_pct": -31.9196,
+        "ma_distance_atr": -2.7058,
+        "pullback_atr": 5.4584,
+        "foreign_5d_pct": -4.8678,
+        "trust_5d_pct": 1.4498,
+        "revenue_yoy_pct": 13.1565,
+        "revenue_yoy3_pct": 5.4436,
+        "weight_pct": 3.8596
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O29",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "6139 亞翔（半導體設備、材料與廠務）前日收盤 588 元；近 20 日報酬 -25.3%；收盤距 20 日均線 -2.01 ATR；自 20 日高點回落 5.66 ATR；外資、投信近 5 日淨買超占成交值 +7.1%、+4.8%；2026 年 9 月營收年增 +6.0%；占可交易淨值 3.38%",
+      "values": {
+        "close": 588.0,
+        "ret20_pct": -25.2859,
+        "ma_distance_atr": -2.0134,
+        "pullback_atr": 5.6632,
+        "foreign_5d_pct": 7.1144,
+        "trust_5d_pct": 4.8156,
+        "revenue_yoy_pct": 5.967,
+        "revenue_yoy3_pct": 32.6693,
+        "weight_pct": 3.3792
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O30",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "6147 頎邦（先進封裝、IC 測試與載板）前日收盤 156 元；近 20 日報酬 -32.6%；收盤距 20 日均線 -2.88 ATR；自 20 日高點回落 5.09 ATR；外資、投信近 5 日淨買超占成交值 +1.5%、+2.4%；2026 年 10 月營收年增 +33.0%；占可交易淨值 2.97%",
+      "values": {
+        "close": 156.0,
+        "ret20_pct": -32.6134,
+        "ma_distance_atr": -2.8811,
+        "pullback_atr": 5.0921,
+        "foreign_5d_pct": 1.5362,
+        "trust_5d_pct": 2.4341,
+        "revenue_yoy_pct": 33.0389,
+        "revenue_yoy3_pct": 34.762,
+        "weight_pct": 2.9654
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O31",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "6223 旺矽（先進封裝、IC 測試與載板）前日收盤 3705 元；近 20 日報酬 -33.0%；收盤距 20 日均線 -3.04 ATR；外資、投信近 5 日淨買超占成交值 +2.9%、+5.6%；2026 年 10 月營收年增 +92.7%",
+      "values": {
+        "close": 3705.0,
+        "ret20_pct": -33.0018,
+        "ma_distance_atr": -3.0354,
+        "foreign_5d_pct": 2.9469,
+        "trust_5d_pct": 5.5753,
+        "revenue_yoy_pct": 92.7252,
+        "revenue_yoy3_pct": 81.4434
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O32",
+      "source_ref": [
+        "S5",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "6239 力成（先進封裝、IC 測試與載板）前日收盤 223.5 元；近 20 日報酬 -27.3%；收盤距 20 日均線 -2.29 ATR；外資、投信近 5 日淨買超占成交值 -0.7%、+2.0%；2026 年 10 月營收年增 +25.2%",
+      "values": {
+        "close": 223.5,
+        "ret20_pct": -27.3171,
+        "ma_distance_atr": -2.2907,
+        "foreign_5d_pct": -0.6664,
+        "trust_5d_pct": 2.0025,
+        "revenue_yoy_pct": 25.1973,
+        "revenue_yoy3_pct": 25.5265
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O33",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "6290 良維（電源、散熱、機構與連接）前日收盤 183 元；近 20 日報酬 -35.7%；收盤距 20 日均線 -3.52 ATR；外資、投信近 5 日淨買超占成交值 +12.8%、+0.0%；2026 年 9 月營收年增 +15.7%",
+      "values": {
+        "close": 183.0,
+        "ret20_pct": -35.6766,
+        "ma_distance_atr": -3.5194,
+        "foreign_5d_pct": 12.7539,
+        "trust_5d_pct": 0.0292,
+        "revenue_yoy_pct": 15.6801,
+        "revenue_yoy3_pct": 16.087
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O34",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "6548 長科（先進封裝、IC 測試與載板）前日收盤 63.5 元；近 20 日報酬 -18.0%；收盤距 20 日均線 -1.98 ATR；自 20 日高點回落 4.46 ATR；外資、投信近 5 日淨買超占成交值 +8.8%、+0.8%；2026 年 10 月營收年增 +50.8%；占可交易淨值 1.34%",
+      "values": {
+        "close": 63.5,
+        "ret20_pct": -18.0404,
+        "ma_distance_atr": -1.9839,
+        "pullback_atr": 4.4561,
+        "foreign_5d_pct": 8.7682,
+        "trust_5d_pct": 0.8277,
+        "revenue_yoy_pct": 50.8289,
+        "revenue_yoy3_pct": 45.7404,
+        "weight_pct": 1.3404
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O35",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "7828 創新服務（AI 通路、軟體與智慧製造）前日收盤 1155 元；近 20 日報酬 -35.8%；收盤距 20 日均線 -2.76 ATR；自 20 日高點回落 7.04 ATR；外資、投信近 5 日淨買超占成交值 +1.3%、+0.2%；2026 年 10 月營收年增 +224.6%；占可交易淨值 1.15%",
+      "values": {
+        "close": 1155.0,
+        "ret20_pct": -35.8333,
+        "ma_distance_atr": -2.7584,
+        "pullback_atr": 7.0437,
+        "foreign_5d_pct": 1.3369,
+        "trust_5d_pct": 0.1513,
+        "revenue_yoy_pct": 224.6262,
+        "revenue_yoy3_pct": 173.5242,
+        "weight_pct": 1.1488
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O36",
+      "source_ref": [
+        "S6",
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "statement": "8358 金居（PCB、CCL 與高速材料）前日收盤 333 元；近 20 日報酬 -39.3%；收盤距 20 日均線 -2.86 ATR；自 20 日高點回落 5.63 ATR；外資、投信近 5 日淨買超占成交值 -1.1%、+0.3%；2026 年 10 月營收年增 +58.0%；占可交易淨值 2.87%",
+      "values": {
+        "close": 333.0,
+        "ret20_pct": -39.3443,
+        "ma_distance_atr": -2.86,
+        "pullback_atr": 5.6267,
+        "foreign_5d_pct": -1.1297,
+        "trust_5d_pct": 0.2954,
+        "revenue_yoy_pct": 57.954,
+        "revenue_yoy3_pct": 60.7275,
+        "weight_pct": 2.8706
+      },
+      "topic": "stock_facts"
+    },
+    {
+      "obs_id": "O37",
+      "source_ref": [
+        "S7"
+      ],
+      "statement": "金居2026年10月營收為新台幣11.08億元，年增率為57.95%，月增率為0.36%。",
+      "values": {
+        "october_revenue_yuan_unspecified_hundred_million": 11.08,
+        "october_revenue_yoy_percent": 57.95,
+        "october_revenue_mom_percent": 0.36
+      },
+      "topic": "revenue_report"
+    },
+    {
+      "obs_id": "O38",
+      "source_ref": [
+        "S7"
+      ],
+      "statement": "金居最新價為333元，近5日股價下跌25.19%，相關電子零組件類指數下跌20.17%。",
+      "values": {
+        "latest_price_yuan_unspecified": 333.0,
+        "five_day_price_change_percent": -25.19,
+        "sector_index_change_percent": -20.17
+      },
+      "topic": "stock_performance"
+    },
+    {
+      "obs_id": "O39",
+      "source_ref": [
+        "S8"
+      ],
+      "statement": "華碩最新股價為860元，近5日股價下跌5.19%，相關電腦週邊下跌13.98%。",
+      "values": {
+        "latest_price_yuan_unspecified": 860.0,
+        "price_change_5d_percent": -5.19,
+        "industry_change_5d_percent": -13.98
+      },
+      "topic": "stock_price"
+    },
+    {
+      "obs_id": "O40",
+      "source_ref": [
+        "S9"
+      ],
+      "statement": "光寶科2026年10月營收為新台幣200.71億元，年增率32.01%，月增率6.49%。",
+      "values": {
+        "monthly_revenue_yuan_unspecified_hundred_million": 200.71,
+        "yoy_growth_percent": 32.01,
+        "mom_growth_percent": 6.49
+      },
+      "topic": "revenue_report"
+    },
+    {
+      "obs_id": "O41",
+      "source_ref": [
+        "S9"
+      ],
+      "statement": "光寶科最新價為217.5元，近5日股價下跌-17.67%，相關電腦週邊下跌-13.98%。",
+      "values": {
+        "latest_price_yuan_unspecified": 217.5,
+        "stock_5d_change_percent": -17.67,
+        "sector_5d_change_percent": -13.98
+      },
+      "topic": "stock_price"
+    },
+    {
+      "obs_id": "O42",
+      "source_ref": [
+        "S10"
+      ],
+      "statement": "華碩10月集團營收為1,076.2億元，月增10.7%、年增62.3%，創歷史新高",
+      "values": {
+        "october_group_revenue_yuan_unspecified_hundred_million": 1076.2,
+        "monthly_growth_rate_percent": 10.7,
+        "annual_growth_rate_percent": 62.3
+      },
+      "topic": "revenue_performance"
+    },
+    {
+      "obs_id": "O43",
+      "source_ref": [
+        "S11"
+      ],
+      "statement": "廣達10月營收為3532.5億元，月增8.6%，年增1.04倍。",
+      "values": {
+        "october_revenue_yuan_unspecified_hundred_million": 3532.5,
+        "october_revenue_mom_percent": 8.6,
+        "october_revenue_yoy_times": 1.04
+      },
+      "topic": "revenue_performance"
+    },
+    {
+      "obs_id": "O44",
+      "source_ref": [
+        "S12"
+      ],
+      "statement": "少數大型雲端服務業者今年預計投入高達8000億美元資本支出，2027年更可能達到1兆美元以上。",
+      "values": {
+        "cloud_capex_this_year_usd_hundred_million": 8000.0,
+        "cloud_capex_2027_usd_trillion": 1.0
+      },
+      "topic": "ai_capital_expenditure"
+    },
+    {
+      "obs_id": "O45",
+      "source_ref": [
+        "S12"
+      ],
+      "statement": "Redwood預估明年台灣實質GDP成長率可能因AI資本支出放緩降低約3個百分點，南韓則減少約1個百分點。",
+      "values": {
+        "taiwan_real_gdp_growth_reduction_percentage_points": -3.0,
+        "south_korea_real_gdp_growth_reduction_percentage_points": -1.0
+      },
+      "topic": "gdp_impact"
+    }
+  ],
+  "market_view": {
+    "basis_refs": [
+      "O1",
+      "O2",
+      "O44",
+      "O45",
+      "O42",
+      "O43"
+    ],
+    "logic": "研究池僅1.89%個股站上20日均線，近20日報酬中位數為-26.95%，顯示下跌具廣泛性。電信雲端與AI伺服器族群相對研究池領先42.29%及21.6%，但相對抗跌不等於絕對上升或突破確認。華碩、廣達營收成長與雲端資本支出提供基本面支持，仍不能推翻價格硬風險；Redwood對AI投資放緩的估計僅屬情境預測。維持防禦立場，執行硬風險出清及分級減碼，保留健康持股；必要買進明確定位為合規補足，而非領漲訊號。",
+    "regime": "risk_off",
+    "stance": "defensive",
+    "posture": {
+      "net_exposure_intent": "hold",
+      "target_cash_pct_range": [
+        0.2089,
+        0.25
+      ]
+    },
+    "counter_evidence": "若研究池站上20日均線比例持續回升、報酬中位數改善，且領先族群出現更多完整通過BUY門檻的個股，才考慮降低防禦程度；營收利多本身不足以改變判斷。"
+  },
+  "inferences": [
+    {
+      "inf_id": "I1",
+      "premise_refs": [
+        "O3"
+      ],
+      "logic": "續抱分數K=+0.29且趨勢健康，依HOLD規則保留高速材料曝險。沒有新的突破或買盤證據支持加碼，也不因大盤弱勢任意減持健康個股。",
+      "counter_evidence": "若續抱分數惡化並觸發弱化或硬風險條件，改依模型減碼或出清。",
+      "conclusion": "續抱不動"
+    },
+    {
+      "inf_id": "I2",
+      "premise_refs": [
+        "O4"
+      ],
+      "logic": "總分S=-0.14、研究池第70名，並非領漲買點。依計畫補足持股檔數與現金限制，保留AI供應鏈機構件配置；缺乏可核對的新證據，不任意否決合規補足。",
+      "counter_evidence": "若有完整BUY候選可合規替代，或資料完整性及風險檢查失效，應重新評估補足標的。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I3",
+      "premise_refs": [
+        "O5",
+        "O40",
+        "O41"
+      ],
+      "logic": "距20日均線-2.48 ATR、高點回落5.63 ATR，已觸發硬風險，執行出清。10月營收年增32.01%、月增6.49%仍不能抵銷價格破壞，近5日跌17.67%亦弱於相關產業。",
+      "counter_evidence": "營收成長是正面反證，但不足以延後硬風險出清；未來須重新通過買進與冷卻期規則。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I4",
+      "premise_refs": [
+        "O6"
+      ],
+      "logic": "距20日均線-2.66 ATR、高點回落4.76 ATR，均符合硬風險條件。PCB供應鏈主題不能取代風控，照計畫出清，不將嚴重弱化視為一般拉回。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I5",
+      "premise_refs": [
+        "O7"
+      ],
+      "logic": "總分S=-0.13、研究池第68名，僅為資料完整的合規補足標的。保留AI運算製造鏈配置，但不把產業地位當作突破證據，依既定計畫維持組合規定。",
+      "counter_evidence": "若出現完整BUY候選可合規替代，或新增硬風險與資料異常，重新檢視補足安排。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I6",
+      "premise_refs": [
+        "O8"
+      ],
+      "logic": "總分S=-0.04、研究池第52名，尚非確認的記憶體領漲訊號。此筆為持股檔數與現金限制所需的補足，沒有額外證據支持偏離模型排序，依計畫執行。",
+      "counter_evidence": "若更強且完整通過BUY的候選可替代，或自身風險檢查失效，應調整合規補足。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I7",
+      "premise_refs": [
+        "O9"
+      ],
+      "logic": "總分S=-0.16、研究池第73名，訊號偏弱，不能稱為記憶體族群轉強確認。仍依合規補足計畫執行，避免無替代證據的否決造成檔數或現金限制失衡。",
+      "counter_evidence": "若已有可合規替代的完整BUY候選，應優先採用；資料或風險條件變差亦須重審。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I8",
+      "premise_refs": [
+        "O10"
+      ],
+      "logic": "總分S約為0、研究池第47名，在本批補足標的中排序相對靠前，但不代表通過完整突破門檻。依合規需求配置高速網路供應鏈，不以AI敘事擴大買進。",
+      "counter_evidence": "若完整BUY候選可替代，或自身出現新增硬風險，重新評估此筆補足。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I9",
+      "premise_refs": [
+        "O11",
+        "O42",
+        "O39"
+      ],
+      "logic": "距20日均線-2.29 ATR、高點回落3.78 ATR，硬風險成立，照計畫出清。10月營收年增62.3%且創高、近5日相對產業抗跌，仍不能推翻絕對趨勢失守。",
+      "counter_evidence": "營收創高與相對抗跌為正面反證，但今日不延後硬風險；重新進場須另通過BUY規則。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I10",
+      "premise_refs": [
+        "O12"
+      ],
+      "logic": "距20日均線-2.57 ATR、高點回落4.11 ATR，已超過硬風險門檻。AI伺服器與AI PC題材不構成例外，執行出清以管理下檔風險。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I11",
+      "premise_refs": [
+        "O13"
+      ],
+      "logic": "續抱分數K=+0.02，仍在風險觀察，且本次減碼目標已達成。依整張與事件減碼規則維持現有部位，不把停止減碼誤認為網通族群已恢復強勢。",
+      "counter_evidence": "若後續持續嚴重弱化或觸發硬風險，須依模型進一步處理；分數回升才支持解除觀察。",
+      "conclusion": "續抱不動"
+    },
+    {
+      "inf_id": "I12",
+      "premise_refs": [
+        "O14",
+        "O2"
+      ],
+      "logic": "總分S=+0.02、研究池第43名；所屬邊緣AI族群相對研究池領先10.53%，但相對強勢不等於進場確認。此筆仍屬合規補足，依計畫執行，不宣稱完整BUY成立。",
+      "counter_evidence": "若更強的完整BUY候選可合規替代，或個股資料與風險條件失效，應重審。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I13",
+      "premise_refs": [
+        "O15",
+        "O2"
+      ],
+      "logic": "續抱分數K=+0.66且趨勢健康，所屬電信雲端族群輪動分數+0.375、相對研究池領先42.29%，支持保留防禦性主題曝險。現有持股已有配置，不僅憑相對抗跌加碼。",
+      "counter_evidence": "若自身健康分數下降或族群領先持續消退，重新評估續抱；加碼仍須符合配置及進場規則。",
+      "conclusion": "續抱不動"
+    },
+    {
+      "inf_id": "I14",
+      "premise_refs": [
+        "O16"
+      ],
+      "logic": "雖距20日均線為-1.48 ATR，未達單一跌破2 ATR條件，但高點回落4.18 ATR且位於均線下，已觸發另一硬風險條件。依規則出清AI運算晶片曝險。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I15",
+      "premise_refs": [
+        "O17"
+      ],
+      "logic": "總分S=-0.11、研究池第66名，沒有完整領漲進場訊號。依模型作為邊緣AI與視覺感測研究範圍的合規補足，不以族群標籤推論個股突破。",
+      "counter_evidence": "若完整BUY候選可在相同限制下替代，或自身新增風險，重新評估補足必要性。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I16",
+      "premise_refs": [
+        "O18",
+        "O2"
+      ],
+      "logic": "續抱分數K=+0.28且趨勢健康，電信雲端族群輪動分數+0.375提供相對支持。遵循HOLD保留健康持股，不要求每日突破，也不在缺乏新增進場證據下加碼。",
+      "counter_evidence": "若健康分數轉弱、觸發減碼條件或族群優勢消退，改依持股管理規則處理。",
+      "conclusion": "續抱不動"
+    },
+    {
+      "inf_id": "I17",
+      "premise_refs": [
+        "O19"
+      ],
+      "logic": "距20日均線-3.27 ATR、高點回落7.13 ATR，趨勢破壞明顯且觸發硬風險。半導體設備主題不能支持延後出清，按模型優先移除嚴重弱化曝險。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I18",
+      "premise_refs": [
+        "O20"
+      ],
+      "logic": "總分S=-0.15、研究池第72名，屬配置限制下的補足，而非電源供應鏈突破買點。沒有可核對的額外證據支持否決，依量化基準執行合規安排。",
+      "counter_evidence": "若完整BUY候選可替代或自身新增硬風險，應重審，不因合規補足而忽略風控。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I19",
+      "premise_refs": [
+        "O21"
+      ],
+      "logic": "續抱分數K=+0.20，處於最多3個交易日觀察期的第1日。依HOLD容許有限正常拉回，維持邊緣AI相關曝險，不提前把觀察轉為出清。",
+      "counter_evidence": "若觀察期後仍未恢復，或期間觸發硬風險，須轉入相應減碼或出清流程。",
+      "conclusion": "續抱不動"
+    },
+    {
+      "inf_id": "I20",
+      "premise_refs": [
+        "O22"
+      ],
+      "logic": "距20日均線-1.90 ATR雖未達2 ATR，但高點回落3.47 ATR且低於均線，已符合硬風險。記憶體題材不能抵銷條件成立，依計畫出清。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I21",
+      "premise_refs": [
+        "O23"
+      ],
+      "logic": "總分S=-0.08、研究池第55名，尚未確認封測領漲突破。依資料完整候選排序作合規補足，維持研究主題配置，但不將此交易包裝成嚴格BUY訊號。",
+      "counter_evidence": "若完整BUY候選可合規替代，或新增資料及風險問題，重新檢視補足安排。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I22",
+      "premise_refs": [
+        "O24"
+      ],
+      "logic": "總分S=-0.10、研究池第63名，僅為電源與連接供應鏈的合規補足。沒有新聞或個股因子證據足以支持偏離，依計畫維持持股檔數與現金規定。",
+      "counter_evidence": "若有更強且完整通過BUY的可替代候選，或自身風險檢查失效，應重新評估。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I23",
+      "premise_refs": [
+        "O25"
+      ],
+      "logic": "總分S=-0.01、研究池第49名，在本批補足候選中排序相對靠前，但仍非半導體材料領漲確認。遵循合規計畫，不因接近零分就視為已通過突破門檻。",
+      "counter_evidence": "若完整BUY候選可替代，或自身新增硬風險與資料異常，重審補足選擇。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I24",
+      "premise_refs": [
+        "O26",
+        "O2"
+      ],
+      "logic": "續抱分數K=-0.41、減碼嚴重度D=0.72，已進入累計第3級減碼，依計畫降低曝險而非完全出清。電信族群相對領先不能取代個股健康檢查，沒有恢復證據支持延後。",
+      "counter_evidence": "若個股健康分數與趨勢明確恢復，可依後續規則解除觀察；僅族群強勢不足以延後今日減碼。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I25",
+      "premise_refs": [
+        "O27"
+      ],
+      "logic": "距20日均線-2.60 ATR、高點回落4.91 ATR，已觸發硬風險。資料儲存供應鏈的長期題材不改變今日風控，執行出清並等待未來重新確認。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I26",
+      "premise_refs": [
+        "O28"
+      ],
+      "logic": "距20日均線-2.71 ATR、高點回落5.46 ATR，均超過硬風險門檻。半導體材料配置須服從價格風控，依計畫出清，不任意延長弱勢觀察。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I27",
+      "premise_refs": [
+        "O29"
+      ],
+      "logic": "距20日均線-2.01 ATR已觸及硬風險，高點回落5.66 ATR亦顯示明顯弱化。半導體廠務主題不能構成例外，依模型執行出清。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I28",
+      "premise_refs": [
+        "O30"
+      ],
+      "logic": "距20日均線-2.88 ATR、高點回落5.09 ATR，硬風險成立。先進封裝與測試研究主題仍須管理下檔，照計畫出清而非只做一般減碼。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I29",
+      "premise_refs": [
+        "O31"
+      ],
+      "logic": "總分S=-0.11、研究池第64名，未構成完整封測領漲訊號。依既定排序作合規補足，不以AI測試需求敘事取代因子及進場門檻。",
+      "counter_evidence": "若完整BUY候選可合規替代，或自身出現新增風險與資料問題，重新評估補足。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I30",
+      "premise_refs": [
+        "O32"
+      ],
+      "logic": "總分S=-0.03、研究池第51名，僅支持在資料完整候選中的補足排序，不支持宣稱突破買點。遵循組合限制配置封測供應鏈，維持量化基準。",
+      "counter_evidence": "若有完整BUY候選可替代，或自身風險條件失效，重新檢視此筆配置。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I31",
+      "premise_refs": [
+        "O33"
+      ],
+      "logic": "總分S=-0.16、研究池第74名，訊號偏弱，但此筆明確為持股檔數與現金限制所需的合規補足。缺乏替代標的證據，不任意否決電源連接供應鏈配置。",
+      "counter_evidence": "若有可合規替代的完整BUY候選，應優先採用；新增硬風險或資料異常亦須重審。",
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I32",
+      "premise_refs": [
+        "O34"
+      ],
+      "logic": "距20日均線-1.98 ATR雖略未達2 ATR，但高點回落4.46 ATR且位於均線下，另一硬風險條件已成立。依計畫出清封測相關曝險，不以門檻接近為由延後。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I33",
+      "premise_refs": [
+        "O35"
+      ],
+      "logic": "距20日均線-2.76 ATR、高點回落7.04 ATR，屬嚴重趨勢破壞並觸發硬風險。AI服務與智慧製造敘事不能取代出清規則，執行模型計畫。",
+      "counter_evidence": null,
+      "conclusion": "依量化計畫執行"
+    },
+    {
+      "inf_id": "I34",
+      "premise_refs": [
+        "O36",
+        "O37",
+        "O38"
+      ],
+      "logic": "距20日均線-2.86 ATR、高點回落5.63 ATR，硬風險成立。10月營收年增57.95%、月增0.36%提供基本面支持，但近5日跌25.19%且弱於產業，仍須出清高速材料曝險。",
+      "counter_evidence": "營收成長屬正面反證，但不足以延後硬風險；未來重新買進須符合BUY與冷卻期規則。",
+      "conclusion": "依量化計畫執行"
+    }
+  ],
+  "decisions": [
+    {
+      "decision_id": "D1",
+      "ticker": "2059",
+      "action": "BUY",
+      "target_weight": 0.039837,
+      "inference_refs": [
+        "I2"
+      ]
+    },
+    {
+      "decision_id": "D2",
+      "ticker": "2301",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I3"
+      ]
+    },
+    {
+      "decision_id": "D3",
+      "ticker": "2313",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I4"
+      ]
+    },
+    {
+      "decision_id": "D4",
+      "ticker": "2330",
+      "action": "BUY",
+      "target_weight": 0.033346,
+      "inference_refs": [
+        "I5"
+      ]
+    },
+    {
+      "decision_id": "D5",
+      "ticker": "2337",
+      "action": "BUY",
+      "target_weight": 0.043131,
+      "inference_refs": [
+        "I6"
+      ]
+    },
+    {
+      "decision_id": "D6",
+      "ticker": "2344",
+      "action": "BUY",
+      "target_weight": 0.026432,
+      "inference_refs": [
+        "I7"
+      ]
+    },
+    {
+      "decision_id": "D7",
+      "ticker": "2345",
+      "action": "BUY",
+      "target_weight": 0.048913,
+      "inference_refs": [
+        "I8"
+      ]
+    },
+    {
+      "decision_id": "D8",
+      "ticker": "2357",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I9"
+      ]
+    },
+    {
+      "decision_id": "D9",
+      "ticker": "2376",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I10"
+      ]
+    },
+    {
+      "decision_id": "D10",
+      "ticker": "2395",
+      "action": "BUY",
+      "target_weight": 0.051224,
+      "inference_refs": [
+        "I12"
+      ]
+    },
+    {
+      "decision_id": "D11",
+      "ticker": "2454",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I14"
+      ]
+    },
+    {
+      "decision_id": "D12",
+      "ticker": "3008",
+      "action": "BUY",
+      "target_weight": 0.03538,
+      "inference_refs": [
+        "I15"
+      ]
+    },
+    {
+      "decision_id": "D13",
+      "ticker": "3131",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I17"
+      ]
+    },
+    {
+      "decision_id": "D14",
+      "ticker": "3211",
+      "action": "BUY",
+      "target_weight": 0.014709,
+      "inference_refs": [
+        "I18"
+      ]
+    },
+    {
+      "decision_id": "D15",
+      "ticker": "3260",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I20"
+      ]
+    },
+    {
+      "decision_id": "D16",
+      "ticker": "3264",
+      "action": "BUY",
+      "target_weight": 0.040795,
+      "inference_refs": [
+        "I21"
+      ]
+    },
+    {
+      "decision_id": "D17",
+      "ticker": "3665",
+      "action": "BUY",
+      "target_weight": 0.035311,
+      "inference_refs": [
+        "I22"
+      ]
+    },
+    {
+      "decision_id": "D18",
+      "ticker": "3680",
+      "action": "BUY",
+      "target_weight": 0.011893,
+      "inference_refs": [
+        "I23"
+      ]
+    },
+    {
+      "decision_id": "D19",
+      "ticker": "4904",
+      "action": "TRIM",
+      "target_weight": 0.007205,
+      "inference_refs": [
+        "I24"
+      ]
+    },
+    {
+      "decision_id": "D20",
+      "ticker": "5289",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I25"
+      ]
+    },
+    {
+      "decision_id": "D21",
+      "ticker": "5483",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I26"
+      ]
+    },
+    {
+      "decision_id": "D22",
+      "ticker": "6139",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I27"
+      ]
+    },
+    {
+      "decision_id": "D23",
+      "ticker": "6147",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I28"
+      ]
+    },
+    {
+      "decision_id": "D24",
+      "ticker": "6223",
+      "action": "BUY",
+      "target_weight": 0.0389,
+      "inference_refs": [
+        "I29"
+      ]
+    },
+    {
+      "decision_id": "D25",
+      "ticker": "6239",
+      "action": "BUY",
+      "target_weight": 0.044091,
+      "inference_refs": [
+        "I30"
+      ]
+    },
+    {
+      "decision_id": "D26",
+      "ticker": "6290",
+      "action": "BUY",
+      "target_weight": 0.018101,
+      "inference_refs": [
+        "I31"
+      ]
+    },
+    {
+      "decision_id": "D27",
+      "ticker": "6548",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I32"
+      ]
+    },
+    {
+      "decision_id": "D28",
+      "ticker": "7828",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I33"
+      ]
+    },
+    {
+      "decision_id": "D29",
+      "ticker": "8358",
+      "action": "SELL_ALL",
+      "target_weight": 0.0,
+      "inference_refs": [
+        "I34"
+      ]
+    }
+  ],
+  "no_trade_decisions": [
+    {
+      "ticker": "1815",
+      "reason_refs": [
+        "I1"
+      ],
+      "reason": "續抱不動"
+    },
+    {
+      "ticker": "2379",
+      "reason_refs": [
+        "I11"
+      ],
+      "reason": "續抱不動"
+    },
+    {
+      "ticker": "2412",
+      "reason_refs": [
+        "I13"
+      ],
+      "reason": "續抱不動"
+    },
+    {
+      "ticker": "3045",
+      "reason_refs": [
+        "I16"
+      ],
+      "reason": "續抱不動"
+    },
+    {
+      "ticker": "3227",
+      "reason_refs": [
+        "I19"
+      ],
+      "reason": "續抱不動"
+    }
+  ],
+  "orders": [
+    {
+      "ticker": "2059",
+      "side": "BUY",
+      "shares": 4000,
+      "decision_ref": "D1",
+      "derivation_detail": "target_shares = floor(0.039837×904,822,937 / 8010 / 1000)×1000 = 4,000；現持 0 → BUY 4,000"
+    },
+    {
+      "ticker": "2301",
+      "side": "SELL",
+      "shares": 121000,
+      "decision_ref": "D2",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 217.5 / 1000)×1000 = 0；現持 121,000 → SELL 121,000"
+    },
+    {
+      "ticker": "2313",
+      "side": "SELL",
+      "shares": 166000,
+      "decision_ref": "D3",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 174.5 / 1000)×1000 = 0；現持 166,000 → SELL 166,000"
+    },
+    {
+      "ticker": "2330",
+      "side": "BUY",
+      "shares": 13000,
+      "decision_ref": "D4",
+      "derivation_detail": "target_shares = floor(0.033346×904,822,937 / 2235 / 1000)×1000 = 13,000；現持 0 → BUY 13,000"
+    },
+    {
+      "ticker": "2337",
+      "side": "BUY",
+      "shares": 468000,
+      "decision_ref": "D5",
+      "derivation_detail": "target_shares = floor(0.043131×904,822,937 / 83.3 / 1000)×1000 = 468,000；現持 0 → BUY 468,000"
+    },
+    {
+      "ticker": "2344",
+      "side": "BUY",
+      "shares": 180000,
+      "decision_ref": "D6",
+      "derivation_detail": "target_shares = floor(0.026432×904,822,937 / 132.5 / 1000)×1000 = 180,000；現持 0 → BUY 180,000"
+    },
+    {
+      "ticker": "2345",
+      "side": "BUY",
+      "shares": 31000,
+      "decision_ref": "D7",
+      "derivation_detail": "target_shares = floor(0.048913×904,822,937 / 1405 / 1000)×1000 = 31,000；現持 0 → BUY 31,000"
+    },
+    {
+      "ticker": "2357",
+      "side": "SELL",
+      "shares": 50000,
+      "decision_ref": "D8",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 860 / 1000)×1000 = 0；現持 50,000 → SELL 50,000"
+    },
+    {
+      "ticker": "2376",
+      "side": "SELL",
+      "shares": 127000,
+      "decision_ref": "D9",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 309.5 / 1000)×1000 = 0；現持 127,000 → SELL 127,000"
+    },
+    {
+      "ticker": "2395",
+      "side": "BUY",
+      "shares": 79000,
+      "decision_ref": "D10",
+      "derivation_detail": "target_shares = floor(0.051224×904,822,937 / 583 / 1000)×1000 = 79,000；現持 0 → BUY 79,000"
+    },
+    {
+      "ticker": "2454",
+      "side": "SELL",
+      "shares": 9000,
+      "decision_ref": "D11",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 3725 / 1000)×1000 = 0；現持 9,000 → SELL 9,000"
+    },
+    {
+      "ticker": "3008",
+      "side": "BUY",
+      "shares": 6000,
+      "decision_ref": "D12",
+      "derivation_detail": "target_shares = floor(0.03538×904,822,937 / 4925 / 1000)×1000 = 6,000；現持 0 → BUY 6,000"
+    },
+    {
+      "ticker": "3131",
+      "side": "SELL",
+      "shares": 19000,
+      "decision_ref": "D13",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 1580 / 1000)×1000 = 0；現持 19,000 → SELL 19,000"
+    },
+    {
+      "ticker": "3211",
+      "side": "BUY",
+      "shares": 52000,
+      "decision_ref": "D14",
+      "derivation_detail": "target_shares = floor(0.014709×904,822,937 / 253.5 / 1000)×1000 = 52,000；現持 0 → BUY 52,000"
+    },
+    {
+      "ticker": "3260",
+      "side": "SELL",
+      "shares": 133000,
+      "decision_ref": "D15",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 305 / 1000)×1000 = 0；現持 133,000 → SELL 133,000"
+    },
+    {
+      "ticker": "3264",
+      "side": "BUY",
+      "shares": 204000,
+      "decision_ref": "D16",
+      "derivation_detail": "target_shares = floor(0.040795×904,822,937 / 180.5 / 1000)×1000 = 204,000；現持 0 → BUY 204,000"
+    },
+    {
+      "ticker": "3665",
+      "side": "BUY",
+      "shares": 22000,
+      "decision_ref": "D17",
+      "derivation_detail": "target_shares = floor(0.035311×904,822,937 / 1420 / 1000)×1000 = 22,000；現持 0 → BUY 22,000"
+    },
+    {
+      "ticker": "3680",
+      "side": "BUY",
+      "shares": 25000,
+      "decision_ref": "D18",
+      "derivation_detail": "target_shares = floor(0.011893×904,822,937 / 422 / 1000)×1000 = 25,000；現持 0 → BUY 25,000"
+    },
+    {
+      "ticker": "4904",
+      "side": "SELL",
+      "shares": 122000,
+      "decision_ref": "D19",
+      "derivation_detail": "target_shares = floor(0.007205×904,822,937 / 106 / 1000)×1000 = 61,000；現持 183,000 → SELL 122,000"
+    },
+    {
+      "ticker": "5289",
+      "side": "SELL",
+      "shares": 38000,
+      "decision_ref": "D20",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 925 / 1000)×1000 = 0；現持 38,000 → SELL 38,000"
+    },
+    {
+      "ticker": "5483",
+      "side": "SELL",
+      "shares": 229000,
+      "decision_ref": "D21",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 152.5 / 1000)×1000 = 0；現持 229,000 → SELL 229,000"
+    },
+    {
+      "ticker": "6139",
+      "side": "SELL",
+      "shares": 52000,
+      "decision_ref": "D22",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 588 / 1000)×1000 = 0；現持 52,000 → SELL 52,000"
+    },
+    {
+      "ticker": "6147",
+      "side": "SELL",
+      "shares": 172000,
+      "decision_ref": "D23",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 156 / 1000)×1000 = 0；現持 172,000 → SELL 172,000"
+    },
+    {
+      "ticker": "6223",
+      "side": "BUY",
+      "shares": 9000,
+      "decision_ref": "D24",
+      "derivation_detail": "target_shares = floor(0.0389×904,822,937 / 3705 / 1000)×1000 = 9,000；現持 0 → BUY 9,000"
+    },
+    {
+      "ticker": "6239",
+      "side": "BUY",
+      "shares": 178000,
+      "decision_ref": "D25",
+      "derivation_detail": "target_shares = floor(0.044091×904,822,937 / 223.5 / 1000)×1000 = 178,000；現持 0 → BUY 178,000"
+    },
+    {
+      "ticker": "6290",
+      "side": "BUY",
+      "shares": 89000,
+      "decision_ref": "D26",
+      "derivation_detail": "target_shares = floor(0.018101×904,822,937 / 183 / 1000)×1000 = 89,000；現持 0 → BUY 89,000"
+    },
+    {
+      "ticker": "6548",
+      "side": "SELL",
+      "shares": 191000,
+      "decision_ref": "D27",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 63.5 / 1000)×1000 = 0；現持 191,000 → SELL 191,000"
+    },
+    {
+      "ticker": "7828",
+      "side": "SELL",
+      "shares": 9000,
+      "decision_ref": "D28",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 1155 / 1000)×1000 = 0；現持 9,000 → SELL 9,000"
+    },
+    {
+      "ticker": "8358",
+      "side": "SELL",
+      "shares": 78000,
+      "decision_ref": "D29",
+      "derivation_detail": "target_shares = floor(0.0×904,822,937 / 333 / 1000)×1000 = 0；現持 78,000 → SELL 78,000"
+    }
+  ],
+  "agent_metadata": {
+    "model_provider": "openai",
+    "model_version": "gpt-6.1-sol-2026-09-29",
+    "run_started_at": "2026-11-09T23:06:40+08:00",
+    "run_completed_at": "2026-11-09T23:10:09+08:00",
+    "code_version": "git:5520b55",
+    "input_tokens": 11765,
+    "output_tokens": 4763
+  }
+}
