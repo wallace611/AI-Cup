@@ -1,6 +1,6 @@
 # D-Plan Agent: an auditable AI fund manager for Taiwan stocks
 
-**AI CUP 2026 E.SUN Challenge, "Agent Fund Manager" track** · Group 2, National Central University
+**AI CUP 2026 E.SUN Challenge, "Agent Fund Manager" track** · Group 2, IISR Lab, National Central University
 
 Every Taiwan trading day, this agent produces a **D-Plan**: the organizer's JSON report that links
 sources → facts → market view → inferences → decisions → orders for a virtual NT$1 billion
@@ -125,7 +125,9 @@ on Vertex AI), configured outside the repo. Details: [`docs/runbook.md`](docs/ru
 
 ## Team
 
-**Group 2, National Central University** · Advisor: Prof. Richard Tzong-Han Tsai
+**Group 2** · Intelligent Information Service Research Lab (IISR), National Central University
+
+Advisor: Prof. Richard Tzong-Han Tsai
 
 郭峻維 · 林詰詠 · 馮宥崴 · 林哲亨
 
