@@ -34,7 +34,7 @@ BUY 候選與偏好 + HOLD 健康狀態 + TRIM 減碼 + SELL 出清
   "version": "SWAP-v1.0-EXCEL106",
   "sell_config": "sell_module_config.json",
   "parameters": {
-    "target_cash_ratio": 0.15,
+    "target_cash_ratio": 0.20,
     "max_buy_target_weight": 0.08,
     "min_new_position_weight": 0.01,
     "group_cap": 0.30,
@@ -48,7 +48,7 @@ BUY 候選與偏好 + HOLD 健康狀態 + TRIM 減碼 + SELL 出清
     "max_opportunity_pairs": 1,
     "max_opportunity_sell_weight": 0.10,
     "max_allocation_steps": 200000,
-    "compliance_cash_ratio": 0.22,
+    "compliance_cash_ratio": 0.24,
     "initial_build_holdings": 22
   }
 }
@@ -58,7 +58,7 @@ BUY 候選與偏好 + HOLD 健康狀態 + TRIM 減碼 + SELL 出清
 |---|---:|---|---|
 | `version` | `SWAP-v1.0-EXCEL106` | 設定版本識別，用於來源與跨日狀態一致性 | 不是數學參數；不可隨便更改 |
 | `sell_config` | `sell_module_config.json` | 引用 SELL 設定，承接風險退出 | 改路徑不是提高賣出程度 |
-| `target_cash_ratio` | 0.15 | 一般配置希望現金接近 **15%** | 傾向留更多現金、減少新買進 |
+| `target_cash_ratio` | 0.20 | 一般配置希望現金接近 **20%** | 傾向留更多現金、減少新買進 |
 | `max_buy_target_weight` | 0.08 | 配置買進後單股目標部位最多約 **8% 原 NAV** | 單股可分配更多資金，集中度可能上升 |
 | `min_new_position_weight` | 0.01 | 新開倉至少約 **1% 原 NAV**，再向上取整張 | 小資金標的更難納入，單筆新倉更大 |
 | `group_cap` | 0.30 | 同一主要族群整體曝險參考上限 **30%** | 可以更集中於同一族群 |
@@ -72,7 +72,7 @@ BUY 候選與偏好 + HOLD 健康狀態 + TRIM 減碼 + SELL 出清
 | `max_opportunity_pairs` | 1 | 同日最多 **1 組機會換股** | 概念上增加換股組數，但現版邏輯實際只選 1 組，不能只改 JSON |
 | `max_opportunity_sell_weight` | 0.10 | 機會賣出的舊股市值最多為原 NAV 的 **10%** | 更多大型既有部位可能參與機會換股 |
 | `max_allocation_steps` | 200000 | 配置演算法最多嘗試 **200,000 步** | 容許更多迭代，增加計算負擔；不保證績效更好 |
-| `compliance_cash_ratio` | 0.22 | 一般候選不足而現金仍高於 **22%** 時，啟動合規補足的判斷門檻 | 補足啟動得更晚，更可能留下較多現金 |
+| `compliance_cash_ratio` | 0.24 | 一般候選不足而現金仍高於 **24%** 時，啟動合規補足的判斷門檻 | 補足啟動得更晚，更可能留下較多現金 |
 | `initial_build_holdings` | 22 | 首日空帳本、符合初始模式時，目標先建立 **22 檔** | 首次建倉更分散，也增加配置難度 |
 
 > **百分比注意**：`0.25` 在 `rank_gap_min` 是「百分位差 25 個百分點」，**不是漲幅 25%**；`0.05` 在成交額參與率是 **5%**，不是 5 張股票。
@@ -89,15 +89,15 @@ BUY 候選與偏好 + HOLD 健康狀態 + TRIM 減碼 + SELL 出清
 ## 3. `target_cash_ratio`、`compliance_cash_ratio`：現金怎麼分？
 
 ```text
-target_cash_ratio = 0.15       → 一般買進配置想接近 15% 現金
-compliance_cash_ratio = 0.22   → 若一般配置後現金仍高於 22%，嘗試補足
+target_cash_ratio = 0.20       → 一般買進配置想接近 20% 現金
+compliance_cash_ratio = 0.24   → 若一般配置後現金仍高於 24%，嘗試補足
 官方現金上限 = 0.25           → 最終不可高於 25%
 策略內部現金下限 = 0.02       → 通常至少保留 2% 緩衝
 ```
 
-假設帳戶 NAV 為 1 億元、現金 3,000 萬元：一般配置會嘗試在其他限制允許下，將現金往 1,500 萬元附近降低。**15% 是目標，不是強制剛好達成；整張股數、個股上限與流動性會使實際值不同。**
+假設帳戶 NAV 為 1 億元、現金 3,000 萬元：一般配置會嘗試在其他限制允許下，將現金往 2,000 萬元附近降低。**20% 是目標，不是強制剛好達成；整張股數、個股上限與流動性會使實際值不同。**
 
-目前程式在一般候選配置後，如現金比大於 22% 或持股檔數不足 20，且配置沒有其他已記錄問題，會嘗試 **compliance fill（合規補足）**。補足集合來自 `eligible=true` 的股票，**範圍可能比日常 `candidate=true` 的 BUY 候選更廣**；這和「一律不放寬買進候選」的規格敘述有所差異，實際更改前要特別審核。
+目前程式在一般候選配置後，如現金比大於 24% 或持股檔數不足 20，且配置沒有其他已記錄問題，會嘗試 **compliance fill（合規補足）**。補足集合來自 `eligible=true` 的股票，**範圍可能比日常 `candidate=true` 的 BUY 候選更廣**；這和「一律不放寬買進候選」的規格敘述有所差異，實際更改前要特別審核。
 
 `compliance_cash_ratio` 不是官方現金上限；目前程式仍另外檢查官方 25% 與內部最低 2% 等限制。
 
@@ -244,7 +244,7 @@ max_allocation_steps = 200000
 initial_build_holdings = 22
 ```
 
-**目前 Python 有首日初始建倉的專門分支**：當官方帳本是空倉、沒有前日 SWAP 狀態，且 BUY 輸入是 `INITIAL_BUILD` 模式時，以 **22 檔**作為先建立的持股目標，現金仍朝 15% 配置。
+**目前 Python 有首日初始建倉的專門分支**：當官方帳本是空倉、沒有前日 SWAP 狀態，且 BUY 輸入是 `INITIAL_BUILD` 模式時，以 **20 檔**作為先建立的持股目標，現金仍朝 20% 配置。
 
 此設定不是指每天都得持有 22 檔。一般運作時檔數底線以內部限制的 **20 檔**為主，最多 30 檔。
 

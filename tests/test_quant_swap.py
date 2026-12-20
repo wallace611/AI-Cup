@@ -174,13 +174,13 @@ def test_signal_buy_on_the_first_day_is_left_to_the_initial_build() -> None:
     assert result.quality["initial_build"] == INITIAL_BUILD_REQUIRED and result.plan.empty
 
 
-def test_initial_build_buys_22_stocks_and_leaves_about_15_percent_cash() -> None:
+def test_initial_build_buys_20_stocks_and_leaves_about_20_percent_cash() -> None:
     data, pool = synthetic()
     result = swap(data, pool, day(data, pool, {}, mode="INITIAL_BUILD", cash=1e9))
     plan, basket = result.plan, result.quality["basket"]
-    assert len(plan) == 22 and (plan["origin"] == INITIAL_BUILD).all()
+    assert len(plan) == 20 and (plan["origin"] == INITIAL_BUILD).all()
     assert (plan["action"] == "BUY").all() and result.quality["plan_ready"]
-    assert 0.14 < basket["cash_ratio_after"] <= 0.15
+    assert 0.19 < basket["cash_ratio_after"] <= 0.20
     for code, r in plan.iterrows():
         assert target_shares(r["target_weight"], 1e9, r["price"]) == r["target_shares"], code
 
@@ -201,11 +201,11 @@ def test_compliance_fill_restores_twenty_holdings() -> None:
     assert result.quality["basket"]["holdings_after"] == 20 and result.quality["plan_ready"]
 
 
-def test_compliance_fill_brings_cash_under_22_percent() -> None:
+def test_compliance_fill_brings_cash_under_24_percent() -> None:
     data, pool = synthetic()
     inputs = day(data, pool, book(data, data.codes[:20], 35e6), [], cash=3e8)
     result = swap(data, pool, inputs)
-    assert 0.20 < result.quality["basket"]["cash_ratio_after"] <= 0.22
+    assert 0.22 < result.quality["basket"]["cash_ratio_after"] <= 0.24
     assert (result.plan["origin"] == COMPLIANCE_FILL).all()
     assert (result.plan["action"] == "ADD").all()  # the held stocks take it; nothing new opens
     assert result.quality["plan_ready"]

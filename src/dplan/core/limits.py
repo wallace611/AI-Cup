@@ -36,7 +36,7 @@ OFFICIAL_LIMITS = Limits(
 # and the quant modules (TRIM cuts an overweight stock to its internal cap, SWAP never buys above
 # it, every batch keeps at least 2% cash). Share counts are exact, so the holding count needs no
 # margin; weights move with the T-day VWAP fills, so the caps keep 0.5%. The cash ceiling is the
-# official one: SWAP aims at 15% and tops a plan up to 22% at most (compliance_cash_ratio).
+# official one: SWAP aims at 20% and tops a plan up to 24% at most (compliance_cash_ratio).
 INTERNAL_LIMITS = Limits(
     min_holdings=20,
     max_holdings=30,

@@ -56,9 +56,7 @@
 | **22:30 後**、準備好就跑 | `python -m dplan.pipeline --date 2026-10-28 --datapack ...` | 人執行 |
 | 10/28 **08:55 前** | 上傳 D-Plan（**截止時間**，以主辦方系統為準） | 人上傳 |
 
-
 - 第一個交易日是 **10/27**，用 10/22（四）的收盤價（10/23 臨時休市）。這一天全現金，agent 會自動建倉 22 檔（見 §5 ②）。
-
 - 每天最多上傳 25 次，以最後一次有效上傳為準；因格式或驗證錯誤被拒收的不算次數。
 
 ---
@@ -132,6 +130,16 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 | `--from-stage <階段>` | 從某一步重跑：`context` / `news` / `quant` / `review` / `reasoning` / `assemble` |
 | `--engine quant` | 不經 LLM 審查（階段少了 `news` 和 `review`）。只照 §7 的規則使用 |
 | `--runs-dir <資料夾>` | 輸出放在別的資料夾。**試跑一律用這個**（例如 `--runs-dir runs\dryrun`），不要寫進正式的 `runs/` |
+| `--news-latest` | 新聞 API 用日期查不到的批次，改用「最新一批」補上（見下面） |
+
+**`--news-latest`：抓最新的新聞批次。** 新聞 API 每天自動產生的批次，有時沒有進日期索引（2026-10-27 時，10/24 之後的批次都是這樣），程式用日期查不到，就會印 `no published batch` 或 `not published yet`，沒有新聞照樣跑完。加上這個參數後，查不到的那天會改看 API 的「最新一批」：它的截止日剛好是 T 要的日子（前一個交易日到 T-1）就用它，畫面印 `NOTE [...] taken from /batches/latest`；最新一批是更早的日子就不用，印 `... not used`，**絕不會拿到範圍以外的新聞**。最新一批只有一批，更早而且沒有索引的日子還是補不回來。
+
+```powershell
+python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json --news-latest
+python -m dplan.pipeline --date 2026-10-28 --from-stage news --news-latest   # 只重抓新聞，接著跑完
+```
+
+API 的日期索引修好之前，**每天都加 `--news-latest`**。它只決定新聞怎麼下載，不影響任何交易規則；用了哪幾批記在 `news/batches.json`（`from_latest`）。
 
 **結束代碼：** `0` 代表通過，可以上傳；`2` 代表沒通過或中途出錯，要看畫面訊息和 `validation.txt`。
 
@@ -194,9 +202,9 @@ python -m dplan.pipeline --date 2026-10-28 --datapack D:\下載\datapack.json
 | HOLD | 每檔持股：健康續抱／拉回觀察（最多 3 天）／風險觀察 |
 | TRIM | 風險觀察的持股分級減碼 25%／50%／75%；超過上限的減到 9.5% |
 | SELL | 硬風險立即出清；嚴重弱化、減碼後仍弱要連續 2 天才出清 |
-| SWAP | 合併成一份計畫：賣出、補到 20 檔、現金配置到約 15%、最多一組換股；訊號不夠時用「合規配置」補足檔數和現金 |
+| SWAP | 合併成一份計畫：賣出、補到 20 檔、現金配置到約 20%、最多一組換股；訊號不夠時用「合規配置」補足檔數和現金 |
 
-- **第一天**（沒有持股、也沒有前一天的狀態）自動改成建倉：買 22 檔，現金約 15%。
+- **第一天**（沒有持股、也沒有前一天的狀態）自動改成建倉：買 20 檔，現金約 20%。
 - 價格：持股用 DataPack 的收盤價，其他股票用交易所的 T-1 收盤價（和 D-Plan 委託公式用的價格一樣）；TEJ 只用來算因子。
 - 最後用和 Validator 同一套規則檢查計畫：官方股數公式、賣超、150 檔、現金、檔數、單檔上限、Active Share。**計畫沒通過就停**，原因印在畫面上，也寫在 `quant/quant_plan.json`。
 - 族群超過 30% 只會是漲價造成的，列成 `NOTE`，不會擋。
@@ -304,7 +312,7 @@ LLM 不寫權重和股數；posture（intent、現金區間）也由程式依最
 | `the TEJ export ends at ...` | TEJ 還沒匯出到 T-1：重新匯出 zip、執行 `python -m tejprep`，再用 `--from-stage quant` 重跑 |
 | `python -m tejprep` 顯示 `error: ...` | zip 有問題（裡面不只一個 CSV、欄位數不對、找不到證券代碼欄位），訊息會指出哪一個 zip 和第幾行。舊資料沒有被動到，重新匯出那個 zip 後重跑 |
 | `[news] WARNING the news API failed` | 新聞 API 連不上，這次沒有新聞、照樣跑完。來得及就等 API 恢復後 `--from-stage news` 重跑；來不及就上傳沒有新聞的版本 |
-| `[news] WARNING the news of ... is not published yet` | 太早跑了：等 T-1 的批次發布（22:00 後幾分鐘）再 `--from-stage news` 重跑 |
+| `[news] WARNING the news of ... is not published yet` | 太早跑了：等 T-1 的批次發布（22:00 後幾分鐘）再 `--from-stage news --news-latest` 重跑。加了 `--news-latest` 還是這樣，而且畫面說最新一批是更早的日子，代表 API 當天的批次還沒產生或失敗了，請維護 API 的隊友確認 |
 | `the quant plan does not pass` | 計畫有未解決的問題或違反規則，原因在訊息和 `quant/quant_plan.json`。這代表模型或資料有問題，要查原因、修程式後重跑 |
 | `previous state ...`（`StateError`） | 前一天的狀態不能用：設定改過、隊伍代號不同，或拿到同一天的狀態。不要刪狀態檔來繞過，先查原因 |
 | `review: answer rejected after 3 attempt(s)` 或 LLM 呼叫失敗（網路、額度） | 先重跑 `--from-stage review` 一次。**仍然失敗就改用 `--engine quant --from-stage reasoning`**，交出純量化計畫。這條規則事先定好、每次照做；**不可以**兩種都跑完再挑一份 |
